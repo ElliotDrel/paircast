@@ -1,5 +1,31 @@
 import { test, expect } from "@playwright/test";
 
+test("resizing explains the new target and leaving stops refreshes", async ({
+  page,
+}) => {
+  const forbidden: string[] = [];
+  page.on("response", (response) => {
+    if (response.status() === 403 && response.url().endsWith("/api/room"))
+      forbidden.push(response.url());
+  });
+  await page.goto("/");
+  await page.getByLabel("Your nickname").fill("Juniper");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Create a room").click();
+  await button("Rows: decrease").click();
+  await button("Columns: decrease").click();
+  const note = page.getByText(/Words per team dropped from 5 to 4/);
+  await expect(note).toBeVisible();
+  await button("Rows: increase").click();
+  await expect(note).toHaveCount(0);
+  await button("Room menu").click();
+  await button("Leave room").click();
+  await button("Leave room").click();
+  await expect(button("Create a room")).toBeVisible();
+  expect(forbidden).toEqual([]);
+});
+
 test("a lost join response can be retried with the same nickname", async ({
   page,
   browser,

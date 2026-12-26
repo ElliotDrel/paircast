@@ -334,6 +334,8 @@ test("opponent scores once and stops the list, neutral stops without scoring", (
   assert.deepEqual(g, copy);
   assert.deepEqual(g.score, { red: 0, blue: 1 });
   assert.equal(g.board[n].claimed, "spent");
+  assert.ok(g.log[0].includes(`Red stopped at ${g.board[b].word} (Blue word)`));
+  assert.ok(g.log[0].includes(`Blue stopped at ${g.board[n].word} (neutral)`));
   assert.equal(g.board[r].claimed, undefined);
   reject(g, "B", { type: "next" });
   send(g, "R", { type: "next" });

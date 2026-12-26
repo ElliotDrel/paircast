@@ -163,7 +163,32 @@ export async function POST(req: Request) {
           const team: Team = action.team;
           if (team !== "red" && team !== "blue") return fail("Choose a team.");
           const visible = view(game, me).picks[team];
-          if (!same(visible, expected)) return stale();
+          if (!same(visible, expected)) {
+            // Independent additions can follow a teammate's picks. Never turn
+            // a second tap into an undo or lock a list the player hasn't seen.
+            if (action.type !== "pick" || !Array.isArray(expected))
+              return stale();
+            const { index } = action;
+            const tile = game.board[index];
+            if (!Number.isInteger(index) || !tile) return stale();
+            if (
+              expected.includes(index) ||
+              !expected.every((n, i) => visible[i] === n)
+            )
+              return respond(
+                row,
+                me,
+                `Picks changed. Check ${tile.word} and try again.`,
+              );
+            if (visible.includes(index))
+              return respond(row, me, `${tile.word} is already picked.`);
+            if (visible.length >= (game.clues[team]?.count ?? 0))
+              return respond(
+                row,
+                me,
+                `The list is full. ${tile.word} wasn't added.`,
+              );
+          }
         }
         try {
           act(game, me, action, now);

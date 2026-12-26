@@ -759,8 +759,14 @@ function Settings(props: {
   ];
 
   // Shrinking the board trims the word count to fit, rather than blocking the change.
+  // The note appears only once the trimmed settings are saved, and clears on the next manual change.
+  const [trimmed, setTrimmed] = useState<{ from: number; to: number } | null>(null);
   const change = (next: Options) => {
-    void save({ ...next, targets: Math.min(next.targets, maxTargets(next)) });
+    const targets = Math.min(next.targets, maxTargets(next));
+    setTrimmed(null);
+    void save({ ...next, targets }).then((saved) => {
+      if (saved && targets < next.targets) setTrimmed({ from: next.targets, to: targets });
+    });
   };
   const roomFor = (next: Options) => maxTargets(next) >= 2;
 
@@ -784,6 +790,13 @@ function Settings(props: {
         {options.targets} red, {options.targets} blue
         {options.shared > 0 && `, ${options.shared} shared`}, {neutral} neutral, {plural(options.hazards, "hazard")}
       </p>
+      <div role="status">
+        {editable && trimmed && (
+          <p className="why">
+            Words per team dropped from {trimmed.from} to {trimmed.to} to fit the board.
+          </p>
+        )}
+      </div>
 
       {steps.map(({ key, label, min, max }) => {
         const value = options[key];

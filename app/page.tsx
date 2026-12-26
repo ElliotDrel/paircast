@@ -45,6 +45,7 @@ export default function Page() {
   const seat = useRef("");
   const joining = useRef<{ code: string; token: string } | null>(null);
   const sending = useRef(false);
+  const leaving = useRef(false);
   const current = useRef<View | null>(null);
   const [draft, setDraft] = useState<View | null>(null);
   const lastPick = useRef<Promise<boolean> | null>(null);
@@ -143,7 +144,7 @@ export default function Page() {
 
   const sync = useCallback(
     async (action?: Action, base = current.current) => {
-      if (!base || !seat.current) return false;
+      if (!base || !seat.current || (!action && leaving.current)) return false;
       const token = seat.current;
       const result = await request(token, base.code, undefined, base, action);
       if (token !== seat.current) return false;
@@ -176,7 +177,7 @@ export default function Page() {
       setError("");
       setBusy(true);
       setDraft(previewPick(shown, action));
-      // Each tap expects the exact list the player saw. A failed write
+      // Each tap sends the list the player saw. A failed write
       // cancels dependent taps instead of replaying them on a changed list.
       const previous = lastPick.current ?? Promise.resolve(true);
       const token = seat.current;
@@ -197,11 +198,13 @@ export default function Page() {
     if (sending.current || lastPick.current) return false;
     unlockAudio();
     sending.current = true;
+    leaving.current = action.type === "leave";
     setBusy(true);
     setError("");
     try {
       return await sync(action, room);
     } finally {
+      leaving.current = false;
       sending.current = false;
       setBusy(false);
     }

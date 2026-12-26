@@ -179,8 +179,17 @@ function resolve(g: Game) {
     if (!picks.length) notes.push(`${name} passed`);
     for (const i of picks) {
       hits.set(i, [...(hits.get(i) ?? []), t]);
-      const kind = g.board[i].kind;
-      if (kind !== t && kind !== "shared") break;
+      const { kind, word } = g.board[i];
+      if (kind !== t && kind !== "shared") {
+        const reason =
+          kind === "neutral"
+            ? "neutral"
+            : kind === "red"
+              ? "Red word"
+              : "Blue word";
+        notes.push(`${name} stopped at ${word} (${reason})`);
+        break;
+      }
     }
   }
   const before = { ...g.score };

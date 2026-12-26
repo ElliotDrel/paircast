@@ -27,7 +27,7 @@ Both operators privately commit a clue and a count, then announce their clues al
 
 - Keep untimed games untimed. The host can substitute a watcher for a missing operator, player or shared table. The board, score, locked clues and pending guesses stay with the room. The outgoing device becomes a watcher. Trust the host to avoid moving someone who has seen the key into a guessing role.
 - Preserve the seat across a lost join response. A room link carries the code and the browser holds the credential. A second device can join with a distinct nickname. After 90 seconds without a host check-in a seated participant may take over.
-- Use the time remaining according to the server so different phone clocks do not change deadlines. Recheck the phase on every action. A list edit or lock must match the team's current picks. A concurrent join or unrelated team's edit should not invalidate the tap.
+- Use the time remaining according to the server so different phone clocks do not change deadlines. Recheck the phase on every action. When teammates add different words at the same time, preserve both in server commit order if space allows and the original list is still intact. Require an exact list match for undo and lock.
 - Fit words to tile width. Five-column boards use up to seven letters and six-column boards use up to six. Smaller grids can draw from the entire library.
 - Show taps immediately, even on a slow connection. Save them in order and wait for confirmation before enabling Lock. If a save fails, discard dependent edits and show the last confirmed list.
 
