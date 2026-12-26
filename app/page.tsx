@@ -22,6 +22,7 @@ export default function Page() {
   const [connected, setConnected] = useState(true);
   const [error, setError] = useState("");
   const seat = useRef("");
+  const joining = useRef<{ code: string; token: string } | null>(null);
   const sending = useRef(false);
   const current = useRef<View | null>(null);
 
@@ -61,7 +62,13 @@ export default function Page() {
     setBusy(true);
     setError("");
     const target = invite?.trim().toUpperCase() || undefined;
-    const token = (target && tokenFor(target)) || freshToken();
+    // A lost response can follow a successful join. Retry as the same seat.
+    if (target && joining.current?.code !== target)
+      joining.current = {
+        code: target,
+        token: tokenFor(target) || freshToken(),
+      };
+    const token = (target && joining.current?.token) || freshToken();
     const result = await request(token, target, name.trim());
     sending.current = false;
     setBusy(false);
@@ -69,6 +76,7 @@ export default function Page() {
       setError(result.error || "Unable to join.");
       return false;
     }
+    joining.current = null;
     seat.current = token;
     if (!saveToken(result.room.code, token))
       setError("Keep this tab open. Your browser blocked saving this seat.");

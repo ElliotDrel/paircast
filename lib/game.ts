@@ -128,10 +128,11 @@ function reason(g: Game) {
 function start(g: Game) {
   const { rows, cols, targets, shared, hazards } = g.options;
   const size = rows * cols;
-  const deck = shuffle(words.filter((w) => !g.previous.includes(w))).slice(
-    0,
-    size,
-  );
+  // Keep longer words on wider tiles so they stay legible on small phones.
+  const maxLetters = Math.floor(36 / cols);
+  const deck = shuffle(
+    words.filter((w) => w.length <= maxLetters && !g.previous.includes(w)),
+  ).slice(0, size);
   const kinds: Kind[] = [];
   for (const t of teams) kinds.push(...Array(targets).fill(t));
   kinds.push(...Array(shared).fill("shared"), ...Array(hazards).fill("hazard"));

@@ -218,13 +218,15 @@ function Board(props: {
   pick?: (index: number) => void;
   full?: boolean;
   staged?: boolean;
+  busy?: boolean;
 }) {
-  const { board, rows, cols, picks = noPicks, pick, full = false, staged = false } = props;
+  const { board, rows, cols, picks = noPicks, pick, full = false, staged = false, busy = false } = props;
   return (
     <div
       className={`board ${staged ? "board-staged" : ""}`}
       role="group"
       aria-label="Word board"
+      aria-busy={busy || undefined}
       style={{ "--rows": rows, "--cols": cols } as CSSProperties}
     >
       {board.map((tile, index) => {
@@ -542,6 +544,10 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
   const host = view.seats.find((seat) => seat.id === view.host);
   const edited = view.seats.find((seat) => seat.id === editing);
   const watchers = view.seats.filter((seat) => seat.role === "spectator" || seat.role === "table" || !seat.team);
+  const table = view.seats.find((seat) => seat.role === "table");
+  // A seat is taken when someone other than the person being seated holds it.
+  const takenBy = (role: Role, team: Team | null, who: string) =>
+    view.seats.some((seat) => seat.id !== who && seat.role === role && (role === "table" || seat.team === team));
 
   const sit = (id: string, role: Role, team: Team | null) => send({ type: "seat", id, role, team });
 
@@ -585,6 +591,7 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               </Btn>
             )}
           </div>
+          {isHost && <p className="hint">Shuffle also seats watchers, but keeps the shared table.</p>}
           <div className="sides">
             {teams.map((team) => {
               const operators = view.seats.filter((seat) => seat.team === team && seat.role === "operator");
@@ -595,9 +602,13 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
                   <h2>{teamName[team]}</h2>
                   <h3>Operator, gives the clues</h3>
                   <ul>{operators.map(person)}</ul>
-                  {operators.length === 0 && (
-                    <Btn className="btn-seat" off={busy} onClick={() => sit(view.me, "operator", team)}>
-                      Be {teamName[team]}’s operator
+                  {!(me?.team === team && me.role === "operator") && (
+                    <Btn
+                      className="btn-seat"
+                      off={busy || operators.length > 0}
+                      onClick={() => sit(view.me, "operator", team)}
+                    >
+                      {operators.length > 0 ? `${teamName[team]} operator seat taken` : `Be ${teamName[team]}’s operator`}
                     </Btn>
                   )}
                   <h3>Players, guess the words</h3>
@@ -621,8 +632,8 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
                 </Btn>
               )}
               {isHost && me?.role !== "table" && (
-                <Btn off={busy} onClick={() => sit(view.me, "table", null)}>
-                  Make this the shared table
+                <Btn off={busy || Boolean(table)} onClick={() => sit(view.me, "table", null)}>
+                  {table ? "Shared table taken" : "Make this the shared table"}
                 </Btn>
               )}
             </div>
@@ -662,21 +673,22 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
         <Modal title={edited.name} close={() => setEditing(null)}>
           <div className="choice-list">
             {seatChoices
-              .filter((choice) => choice.role !== "table" || edited.id === view.host)
               .map((choice) => {
                 const current = edited.role === choice.role && edited.team === choice.team;
+                const taken =
+                  (choice.role === "operator" || choice.role === "table") && takenBy(choice.role, choice.team, edited.id);
                 return (
                   <Btn
                     key={choice.label}
                     className={choice.team ? `choice choice-${choice.team}` : "choice"}
                     aria-pressed={current}
-                    off={busy}
+                    off={busy || taken}
                     onClick={() => {
                       setEditing(null);
                       if (!current) void sit(edited.id, choice.role, choice.team);
                     }}
                   >
-                    {choice.label}
+                    {taken ? `${choice.label} (taken)` : choice.label}
                   </Btn>
                 );
               })}
@@ -1036,6 +1048,7 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           picks={picks}
           staged={showAll}
           full={chosen >= limit}
+          busy={busy && Boolean(picker)}
           pick={
             picker
               ? (index) => {
@@ -1168,7 +1181,7 @@ function ReplaceSeat({ view, send, busy, done }: Pick<Controls, "view" | "send" 
   const [outId, setOutId] = useState("");
   const [inId, setInId] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const leaving = view.seats.filter((seat) => seat.team && seat.role !== "spectator" && seat.role !== "table" && seat.id !== view.host);
+  const leaving = view.seats.filter((seat) => seat.role !== "spectator" && seat.id !== view.host);
   const watching = view.seats.filter((seat) => seat.role === "spectator");
   // Fall back to the first valid person so a choice that left the room can never be sent.
   const outgoing = leaving.find((seat) => seat.id === outId) ?? leaving[0];

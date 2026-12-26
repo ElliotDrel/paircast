@@ -157,10 +157,13 @@ test("board dimensions, counts, uniqueness and clean JSON round trip", () => {
   for (const g of [
     game(),
     game({ rows: 3, cols: 3, targets: 2, shared: 4, seconds: 15 }),
+    game({ rows: 4, cols: 5, targets: 6 }),
     game({ rows: 6, cols: 6, targets: 16, hazards: 3, seconds: 600 }),
   ]) {
     const { rows, cols, targets, hazards, shared } = g.options;
     assert.equal(new Set(g.board.map((t) => t.word)).size, rows * cols);
+    if (cols === 6) assert.ok(g.board.every((t) => t.word.length <= 6));
+    if (cols === 5) assert.ok(g.board.every((t) => t.word.length <= 7));
     for (const [kind, n] of Object.entries({
       red: targets,
       blue: targets,
@@ -264,6 +267,20 @@ test("ordered team edits keep authors aligned, hide picks and freeze locks", () 
   }
   lock(g, "blue");
   assert.deepEqual(view(g, "watch").picks.red, [1, 0]);
+});
+
+test("a new shared table inherits the pending lists without the operator key", () => {
+  const g = game({}, true);
+  clue(g, "R", 1);
+  clue(g, "B", 1);
+  pick(g, "red", tile(g, "red"), "desk");
+  send(g, "R", { type: "replace", id: "desk", with: "watch" });
+  assert.deepEqual(view(g, "desk").picks.red, []);
+  assert.deepEqual(view(g, "watch").picks.red, g.picks.red);
+  assert.ok(view(g, "watch").board.every((t) => !t.kind));
+  reject(g, "desk", { type: "lock", team: "red" });
+  for (const team of teams) lock(g, team, "watch");
+  assert.equal(g.score.red, 1);
 });
 
 test("shared device can play both sides without seeing the key", () => {

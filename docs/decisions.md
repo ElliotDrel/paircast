@@ -22,3 +22,9 @@ Both operators privately commit a clue and a count, then announce their clues al
 - Room code, QR, native sharing and copy link. A nickname and browser-local seat credential restore the same view after navigation. Keep host controls independent of role. A shared table device may enter both teams' choices in person when no individual player devices are seated. A spectator only watches.
 - One room snapshot with host, roster, options, board, scores, commitments, ordered picks and a short log. Only the server sees the full state. Notify clients by version and refetch a filtered view. Reconnect on visibility changes and reconcile missed events. Protect stale writes, host disconnection and idle expiry after 24 hours.
 - Test phone and desktop layouts, accessibility, each control, role privacy, collisions, reconnects, clocks, rematches, and invite flows. Confirm production works outside the host's session. Publish only the game, public documentation, and sanitized tooling. Never commit credentials or session history.
+
+## Release review
+
+- Keep untimed games untimed. The host can substitute a watcher for a missing operator, player or shared table. The board, score, locked clues and pending guesses stay with the room. The outgoing device becomes a watcher. Trust the host to avoid moving someone who has seen the key into a guessing role.
+- Preserve the seat across a lost join response. A room link carries the code and the browser holds the credential. A second device can join with a distinct nickname. After 90 seconds without a host check-in a seated participant may take over.
+- Use the time remaining according to the server so different phone clocks do not change deadlines. Recheck the phase on every action. A list edit or lock must match the team's current picks. A concurrent join or unrelated team's edit should not invalidate the tap.

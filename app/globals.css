@@ -1584,3 +1584,15 @@ button.tile[aria-disabled] {
   background: var(--paper);
   font-weight: 500;
 }
+
+/* ---------- waiting feedback while a pick is in flight ---------- */
+
+/* Delayed, so a quick round trip never flashes; opacity only, so nothing shifts. */
+.board .tile {
+  transition: opacity 0.2s ease 0.3s;
+}
+
+.board[aria-busy="true"] .tile {
+  opacity: 0.8;
+  cursor: progress;
+}
