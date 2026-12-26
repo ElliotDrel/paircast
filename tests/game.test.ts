@@ -180,6 +180,35 @@ test("board dimensions, counts, uniqueness and clean JSON round trip", () => {
   }
 });
 
+test("every legal board mix can be played to completion", () => {
+  const g = lobby();
+  const sizes = [3, 4, 5, 6];
+  for (const rows of sizes)
+    for (const cols of sizes)
+      for (let shared = 0; shared <= 4; shared++)
+        for (let hazards = 0; hazards <= 3; hazards++) {
+          const spare = rows * cols - shared - hazards;
+          for (let targets = 2; targets * 2 <= spare; targets++) {
+            const mix = { rows, cols, shared, hazards, targets };
+            for (const seconds of [0, 15, 30, 45, 60, 90, 120, 180, 300, 600])
+              for (const typed of [true, false]) {
+                const options = { ...mix, seconds, typed };
+                send(g, "R", { type: "settings", options });
+                assert.deepEqual(g.options, options);
+              }
+            send(g, "R", { type: "start" });
+            const indices = (kind: Kind) =>
+              g.board.flatMap((t, i) => (t.kind === kind ? [i] : []));
+            assert.equal(indices("neutral").length, spare - targets * 2);
+            assert.equal(indices("shared").length, shared);
+            assert.equal(indices("hazard").length, hazards);
+            play(g, indices("red"), indices("blue"));
+            assert.equal(g.winner, "draw");
+            send(g, "R", { type: "lobby" });
+          }
+        }
+});
+
 test("live seats frozen, midgame spectators and host recovery", () => {
   const g = game();
   join(g, "late", "Late");

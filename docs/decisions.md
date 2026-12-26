@@ -28,3 +28,11 @@ Both operators privately commit a clue and a count, then announce their clues al
 - Keep untimed games untimed. The host can substitute a watcher for a missing operator, player or shared table. The board, score, locked clues and pending guesses stay with the room. The outgoing device becomes a watcher. Trust the host to avoid moving someone who has seen the key into a guessing role.
 - Preserve the seat across a lost join response. A room link carries the code and the browser holds the credential. A second device can join with a distinct nickname. After 90 seconds without a host check-in a seated participant may take over.
 - Use the time remaining according to the server so different phone clocks do not change deadlines. Recheck the phase on every action. A list edit or lock must match the team's current picks. A concurrent join or unrelated team's edit should not invalidate the tap.
+- Fit words to tile width. Five-column boards use up to seven letters and six-column boards use up to six. Smaller grids can draw from the entire library.
+
+## Verification
+
+- [Engine tests](../tests/game.test.ts) validate all 45,600 combinations of board mix, timer preset and clue mode. One game per distinct board mix reaches a simultaneous finish. Separate scenarios cover stops, hazards, shared collisions, deadlines and private views.
+- [Four-phone play](../e2e/game.spec.ts) runs through a final one-word clue, a win and a rematch. [Shared-table play](../e2e/table.spec.ts) covers typed clues, hiding picks, timed passes and transferring a pending list to another device.
+- [Recovery](../e2e/recovery.spec.ts) drops a response after the server saves the seat and tests host takeover with the real 90-second delay. [Concurrent requests](../e2e/server.spec.ts) exercise simultaneous commits, conflicting taps and stale locks.
+- Browser tests use separate contexts. The share test captures the URL passed to the browser. Checking the native share sheet, haptics and audio volume still requires real hardware.
