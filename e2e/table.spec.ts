@@ -3,7 +3,7 @@ import { test, expect, type Page } from "@playwright/test";
 test("the host can replace a shared device while guesses are pending", async ({
   page: host,
   browser,
-}) => {
+}, info) => {
   const button = (p: Page, name: string | RegExp) =>
     p.getByRole("button", { name, exact: typeof name === "string" });
   await host.goto("/");
@@ -25,20 +25,40 @@ test("the host can replace a shared device while guesses are pending", async ({
   await desk.setViewportSize({ width: 320, height: 568 });
   await button(host, /Change Desk.s seat/).click();
   await button(host, "Pass-around device").click();
+  await expect(
+    desk.getByText("Pass-around device", { exact: true }),
+  ).toBeVisible();
+  await expect(button(desk, /Guess for|Just watch/)).toHaveCount(0);
+  await expect(button(host, "Start game")).toBeEnabled();
   await host.locator(".board-settings summary").click();
-  for (const label of ["Rows", "Columns"]) {
-    const group = host.getByRole("group", { name: label, exact: true });
-    for (const value of ["5", "6"]) {
-      await group.getByRole("button", { name: /increase/i }).click();
-      await expect(group.locator("output")).toHaveText(value);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await host.route("**/api/room", async (route) => {
+    if (route.request().postDataJSON()?.action?.type === "settings") await gate;
+    await route.continue();
+  });
+  try {
+    for (const label of ["Rows", "Columns"]) {
+      const group = host.getByRole("group", { name: label, exact: true });
+      for (const value of ["5", "6"]) {
+        await group.getByRole("button", { name: /increase/i }).click();
+        await expect(group.locator("output")).toHaveText(value);
+      }
     }
+    await expect(button(host, "Start game")).toBeDisabled();
+  } finally {
+    release();
   }
   await button(host, "Start game").click();
   await button(host, "Start now").click();
   await Promise.all([host, blue].map((p) => button(p, "Submit clue").click()));
   await button(desk, /Enter Red.s guesses/).click();
-  const tile = desk.locator("button.tile").first();
-  const word = await tile.locator(".word").innerText();
+  const word = await host.locator(".tile-neutral .word").first().innerText();
+  const tile = desk
+    .locator("button.tile")
+    .filter({ hasText: new RegExp("^" + word + "$") });
   await desk.context().setOffline(true);
   await tile.click();
   await expect(desk.getByText(/Lost connection/)).toBeVisible();
@@ -66,6 +86,44 @@ test("the host can replace a shared device while guesses are pending", async ({
   await expect(button(backup, "Submit 1 guess")).toBeEnabled();
   await expect(backup.locator(".tile-by-red .word")).toHaveText(word);
   await expect(backup.locator(".tile-plain")).toHaveCount(36);
+  // Both teams picked the same neutral. On narrow tiles the player badges
+  // and the marker must remain distinguishable.
+  await backup.setViewportSize({ width: 320, height: 568 });
+  await button(backup, "Submit 1 guess").click();
+  await button(backup, /Enter Blue.s guesses/).click();
+  await backup
+    .locator("button.tile")
+    .filter({ hasText: new RegExp("^" + word + "$") })
+    .click();
+  await button(backup, "Submit 1 guess").click();
+  const revealed = backup.locator(".tile-by-both.tile-neutral");
+  await expect(revealed.locator(".badge")).toHaveCount(2);
+  await backup.screenshot({
+    path: info.outputPath("neutral.png"),
+    animations: "disabled",
+  });
+  await expect
+    .poll(
+      () =>
+        revealed.evaluate((tile) => {
+          const boxes = [...tile.querySelectorAll(".glyph, .badge, .word")].map(
+            (el) => el.getBoundingClientRect(),
+          );
+          return boxes.some((a, i) =>
+            boxes
+              .slice(i + 1)
+              .some(
+                (b) =>
+                  a.left < b.right &&
+                  b.left < a.right &&
+                  a.top < b.bottom &&
+                  b.top < a.bottom,
+              ),
+          );
+        }),
+      { timeout: 2500 },
+    )
+    .toBe(false);
   await Promise.all([blue, backup].map((p) => p.context().close()));
 });
 
@@ -92,7 +150,18 @@ test("shared table, private typed clues, invite links and timed pass", async ({
   await expect(table.locator(".invite-qr svg")).toBeVisible();
   await table.getByText("Not enough phones?").click();
   await button(table, "Pass this device around").click();
+  await expect(
+    table.getByText("Pass-around device", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    button(table, /Be Red.s operator|Guess for|Just watch/i),
+  ).toHaveCount(0);
+  await button(table, /Change Table.s seat/).click();
+  await button(table, "Watching").click();
   await expect(button(table, /Be Red.s operator/i)).toBeVisible();
+  await table.getByText("Not enough phones?").click();
+  await button(table, "Pass this device around").click();
+  await expect(button(table, /Be Red.s operator/i)).toHaveCount(0);
   const typed = table.getByRole("switch", { name: "Type clues too" });
   await typed.click();
   await expect(typed).toBeChecked();

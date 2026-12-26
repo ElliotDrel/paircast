@@ -53,10 +53,19 @@ test("four friends play a full game, restore a seat and rematch", async ({
       "Owl",
       "Piano",
     ]);
+    const example = await p.locator(".intro .example").boundingBox();
+    const countdown = await p.locator(".lobby-dock").boundingBox();
+    expect(example!.y + example!.height).toBeLessThanOrEqual(countdown!.y + 1);
   }
   await snapshot(redPlayer, "instructions");
+  await button(redPlayer, "Keep rules open").click();
+  const rules = redPlayer.getByRole("dialog", { name: "How to play" });
+  await expect(rules).toBeVisible();
   await button(host, "Start now").click();
   await expect(button(blue, "Submit clue")).toBeVisible();
+  await expect(redPlayer.locator(".board-wrap .tile")).toHaveCount(16);
+  await expect(rules).toBeVisible();
+  await button(redPlayer, "Close").click();
   await expect(host.locator(".tile-red")).toHaveCount(5);
   const words = await host.locator(".tile-red .word").allTextContents();
   expect(words).toHaveLength(5);

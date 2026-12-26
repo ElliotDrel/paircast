@@ -44,6 +44,13 @@ Both operators privately commit a clue and a count, then announce their clues al
 | Players waited for the host or missed the clock setting. | Timer settings were easy to overlook and only the host could advance the round. Default to 60 seconds per decision with a visible off switch. The results stay up for ten seconds even with the timer off, then any connected device can advance the game automatically. |
 | Friends saw a disconnect warning while the host was still present. | Hidden tabs skipped check-ins, and the warning treated silence as proof of disconnection. Keep polling on the host when the browser allows it. Offer takeover in the room menu after 90 seconds. A sleeping phone can still suspend the tab. |
 
+## Independent playthrough · 1.1.1
+
+- A single tap could remove a pass-around device. Only the host can change that role from the roster. Shuffling asks for confirmation when anyone already has a team.
+- Slow saves dropped repeated taps. Show changes immediately, save the latest settings in order and wait for confirmation before starting. A failed save restores the last confirmed settings.
+- Put the worked example above the countdown on phones. Each person can keep the rules open independently. A larger QR view makes it easier to join from across a room.
+- Outline white neutral tiles and size the team markers to fit even when both teams guess the same word on a six-column board.
+
 ## Verification
 
 - [Engine tests](../tests/game.test.ts) validate all 45,600 combinations of board mix, timer preset and clue mode. One game per distinct board mix reaches a simultaneous finish. Separate scenarios cover stops, hazards, shared collisions, deadlines and private views.

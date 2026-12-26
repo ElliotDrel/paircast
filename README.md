@@ -5,9 +5,10 @@ A word game for two teams sitting together. Each operator sees a secret key. Eve
 ## Set up a table
 
 1. [Open Paircast](https://paircast.vercel.app). For phones only, enter a nickname and create a room. Pick your role along with everyone else. For a laptop or TV, create a public room screen there, then join from your phone.
-2. Share the QR code, send the invite to your group chat or read out the five-character code.
+2. Tap the QR code to enlarge it, send the invite to your group chat or read out the five-character code.
 3. Each team needs one operator and at least one guesser. For four friends with three devices, create a regular room on the middle device and choose **Not enough phones? → Pass this device around**. The two operators join on their own phones. Pass the middle device between the guessers.
-4. Adjust the board and timer in the lobby. Start the game to show everyone the same 20-second walkthrough. The host can start the first round early.
+4. Adjust the board and timer in the lobby. **Shuffle teams** asks before replacing existing teams. The host can change a pass-around device back to a player by tapping its name.
+5. Start the game to show everyone the 20-second walkthrough. The host can start the first round early. Tap **Keep rules open** to keep reading while the game continues.
 
 A public screen stays out of the shuffle and never handles guesses. The shared table can enter both teams’ private guesses, so keep it off the TV.
 

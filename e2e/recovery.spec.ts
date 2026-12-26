@@ -1,5 +1,36 @@
 import { test, expect } from "@playwright/test";
 
+test("a failed board change restores the last saved settings", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const value = (label: string) =>
+    page.getByRole("group", { name: label, exact: true }).locator("output");
+  await page.goto("/");
+  await page.getByLabel("Your nickname").fill("Kit");
+  await button("Create a room").click();
+  await page.locator(".board-settings summary").click();
+  const saved = page.waitForResponse((response) => {
+    if (!response.url().endsWith("/api/room") || !response.ok()) return false;
+    const options = response.request().postDataJSON()?.action?.options;
+    return options?.rows === 5;
+  });
+  await button("Rows: increase").click();
+  await saved;
+  await page.reload();
+  await page.locator(".board-settings summary").click();
+  await expect(value("Rows")).toHaveText("5");
+  await page.route("**/api/room", async (route) => {
+    if (route.request().postDataJSON()?.action?.type === "settings")
+      return route.abort();
+    await route.continue();
+  });
+  await button("Rows: decrease").click();
+  await expect(page.getByText(/Lost connection/)).toBeVisible();
+  await expect(value("Rows")).toHaveText("5");
+});
+
 test("resizing explains the new target and leaving stops refreshes", async ({
   page,
 }) => {

@@ -19,6 +19,11 @@ test("a room screen hosts without a seat and starts automatically with the timer
   await screen.goto("/");
   await button(screen, "Open a room screen").click();
   await expect(screen.locator(".invite-qr svg")).toBeVisible();
+  await screen.locator(".invite-qr svg").click();
+  await expect(screen.getByRole("dialog")).toBeVisible();
+  const enlarged = await screen.locator("dialog .qr-big svg").boundingBox();
+  expect(enlarged!.width).toBeGreaterThan(400);
+  await screen.keyboard.press("Escape");
   await expect(button(screen, "Guess for Red")).toHaveCount(0);
   const timer = screen.getByRole("switch", { name: "Timer" });
   await expect(timer).toBeChecked();
@@ -35,8 +40,17 @@ test("a room screen hosts without a seat and starts automatically with the timer
       return p;
     }),
   );
-  await button(screen, "Shuffle").click();
+  const shuffle = button(screen, "Shuffle teams");
+  await shuffle.click();
   await expect(button(screen, "Start game")).toBeEnabled();
+  const roster = screen.locator(".sides .person-name");
+  const initialSeats = await roster.allTextContents();
+  expect(initialSeats).toHaveLength(4);
+  await shuffle.click();
+  await expect(screen.getByRole("dialog")).toBeVisible();
+  await screen.keyboard.press("Escape");
+  await expect(screen.getByRole("dialog")).toHaveCount(0);
+  await expect(roster).toHaveText(initialSeats);
   await screen.screenshot({
     path: info.outputPath("room.png"),
     fullPage: true,
@@ -47,7 +61,10 @@ test("a room screen hosts without a seat and starts automatically with the timer
   ).toBeVisible();
   // The Windows WebKit build omits Web Audio. It must still offer visual instructions.
   if (await screen.evaluate(() => Boolean(window.AudioContext)))
-    await expect(screen.locator("body")).toHaveAttribute("data-chime", "played");
+    await expect(screen.locator("body")).toHaveAttribute(
+      "data-chime",
+      "played",
+    );
   await button(screen, "Mute sound").click();
   await screen.reload();
   await expect(button(screen, "Mute sound")).toHaveAttribute(

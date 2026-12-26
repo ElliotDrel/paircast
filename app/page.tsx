@@ -181,6 +181,11 @@ export default function Page() {
       : room;
 
   const send = async (action: Action) => {
+    // The lobby queues settings itself, so they skip the busy lock and the controls stay live.
+    if (action.type === "settings") {
+      setError("");
+      return sync(action, current.current);
+    }
     if (action.type === "pick" && shown?.phase === "picks") {
       if (sending.current) return false;
       unlockAudio();

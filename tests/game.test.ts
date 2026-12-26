@@ -106,6 +106,22 @@ test("host defaults, seat exclusivity, readiness and handoff", () => {
   assert.equal(g.host, "d");
 });
 
+test("only the host can reassign a pass-around device", () => {
+  const g = lobby(true);
+  const change = {
+    type: "seat",
+    id: "desk",
+    role: "player",
+    team: "blue",
+  } as const;
+  reject(g, "desk", change);
+  reject(g, "desk", { ...change, role: "spectator", team: null });
+  assert.equal(view(g, "desk").canStart, true);
+  send(g, "R", change);
+  assert.equal(view(g, "desk").canStart, false);
+  assert.equal(g.seats.find((s) => s.id === "desk")?.role, "player");
+});
+
 test("shuffle balances the roster while preserving the shared table", () => {
   const g = lobby(true);
   for (const id of ["1", "2", "3", "4"]) join(g, id, id);

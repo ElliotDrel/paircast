@@ -539,6 +539,7 @@ async function copyText(text: string) {
 
 function Invite({ code }: { code: string }) {
   const [note, setNote] = useState("");
+  const [big, setBig] = useState(false);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const url = `${origin}/?room=${code}`;
 
@@ -558,7 +559,10 @@ function Invite({ code }: { code: string }) {
   return (
     <div className="invite">
       <div className="invite-qr">
-        <QRCode value={url} size={256} bgColor="#ffffff" fgColor="#000000" title={`QR code to join room ${code}`} />
+        <button type="button" className="qr-open" aria-label={`Enlarge QR code for room ${code}`} onClick={() => setBig(true)}>
+          <QRCode value={url} size={256} bgColor="#ffffff" fgColor="#000000" title={`QR code to join room ${code}`} />
+          <span aria-hidden="true">Tap to enlarge</span>
+        </button>
       </div>
       <div className="invite-text">
         <p>Scan or enter this code</p>
@@ -574,6 +578,14 @@ function Invite({ code }: { code: string }) {
         <span role="status">{note}</span>
         <span className="invite-url">{url}</span>
       </p>
+      {big && (
+        <Modal key="qr" title="Scan to join" close={() => setBig(false)}>
+          <button type="button" className="qr-big" aria-label="Close large QR code" onClick={() => setBig(false)}>
+            <QRCode value={url} size={512} bgColor="#ffffff" fgColor="#000000" title={`Large QR code to join room ${code}`} />
+          </button>
+          <p className="invite-code qr-big-code">{code}</p>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -610,7 +622,8 @@ function missingSeats(view: View) {
 function seatPrompt(me: Seat | undefined, isHost: boolean) {
   if (me?.role === "display")
     return `This is the room screen. Everyone picks a seat on their own phone.${isHost ? " Tap a name to move someone." : ""}`;
-  if (me?.role === "table") return "This device will be passed between the teams to enter guesses.";
+  if (me?.role === "table")
+    return `This device will be passed between the teams to enter guesses.${isHost ? " Tap a name to move someone." : ""}`;
   if (!me?.team) return "You don’t have a seat yet. Pick one below.";
   return me.role === "operator"
     ? `You’re ${teamName[me.team]}’s operator. Keep your screen hidden once the game starts.`
@@ -619,11 +632,16 @@ function seatPrompt(me: Seat | undefined, isHost: boolean) {
 
 function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
   const [editing, setEditing] = useState<string | null>(null);
+  const [shuffling, setShuffling] = useState(false);
+  const settings = useSettingsQueue(view.options, send);
   const isHost = view.me === view.host;
   const me = view.seats.find((seat) => seat.id === view.me);
   const host = view.seats.find((seat) => seat.id === view.host);
   const edited = view.seats.find((seat) => seat.id === editing);
-  const canSit = me?.role !== "display";
+  // Shared devices have no seat buttons of their own. The host moves them from the roster.
+  const canSit = me?.role !== "display" && me?.role !== "table";
+  // Shuffling reseats everyone except shared devices, so only ask once someone already has a team.
+  const seated = view.seats.some((seat) => (seat.role === "operator" || seat.role === "player") && seat.team);
   const devices = view.seats.filter((seat) => seat.role === "display" || seat.role === "table");
   const watchers = view.seats.filter((seat) => !devices.includes(seat) && (seat.role === "spectator" || !seat.team));
   const table = view.seats.find((seat) => seat.role === "table");
@@ -670,10 +688,10 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
 
         <section className="lobby-seats" aria-labelledby="seats-title">
           <div className="section-head">
-            <h1 id="seats-title">Pick your side</h1>
+            <h1 id="seats-title">{canSit ? "Pick your side" : "Teams"}</h1>
             {isHost && (
-              <Btn off={busy} onClick={() => send({ type: "randomize" })}>
-                Shuffle
+              <Btn off={busy} onClick={() => (seated ? setShuffling(true) : void send({ type: "randomize" }))}>
+                Shuffle teams
               </Btn>
             )}
           </div>
@@ -754,12 +772,7 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           )}
         </section>
 
-        <Settings
-          options={view.options}
-          editable={isHost}
-          busy={busy}
-          save={(options) => send({ type: "settings", options })}
-        />
+        <Settings options={settings.options} editable={isHost} busy={busy} trimmed={settings.trimmed} save={settings.save} />
       </main>
 
       <div className="lobby-dock">
@@ -775,11 +788,30 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               : view.reason}
         </p>
         {isHost && (
-          <Btn look="main" off={busy || !view.canStart} onClick={() => send({ type: "start" })}>
+          <Btn look="main" off={busy || settings.saving || !view.canStart} onClick={() => send({ type: "start" })}>
             Start game
           </Btn>
         )}
       </div>
+
+      {shuffling && isHost && (
+        <Modal key="shuffle" title="Shuffle teams?" close={() => setShuffling(false)}>
+          <p>Everyone except shared devices gets a new seat. Current seats are replaced.</p>
+          <div className="row row-fill">
+            <Btn onClick={() => setShuffling(false)}>Keep teams</Btn>
+            <Btn
+              look="danger"
+              off={busy}
+              onClick={() => {
+                setShuffling(false);
+                void send({ type: "randomize" });
+              }}
+            >
+              Shuffle teams
+            </Btn>
+          </div>
+        </Modal>
+      )}
 
       {edited && isHost && (
         <Modal title={edited.name} close={() => setEditing(null)}>
@@ -845,13 +877,55 @@ function timerLabel(seconds: number) {
 
 const maxTargets = (o: Options) => Math.floor((o.rows * o.cols - o.shared - o.hazards) / 2);
 
+// Settings show the host's latest tap at once. A loop saves the newest pending options until none
+// are left, so rapid taps never queue up. A failed save drops the pending draft and falls back to
+// the room's confirmed options. `saving` holds Start until everything is confirmed.
+// Shrinking the board trims the word count to fit rather than blocking the change. The note shows
+// only if the newest change saved, and clears on the next change.
+type Trimmed = { from: number; to: number };
+
+function useSettingsQueue(confirmed: Options, send: Controls["send"]) {
+  const [draft, setDraft] = useState<Options | null>(null);
+  const [trimmed, setTrimmed] = useState<Trimmed | null>(null);
+  const latest = useRef<{ options: Options; trimmed: Trimmed | null } | null>(null);
+  const running = useRef(false);
+
+  const flush = async () => {
+    running.current = true;
+    let saved = true;
+    let note: Trimmed | null = null;
+    while (saved && latest.current) {
+      const next = latest.current;
+      latest.current = null;
+      saved = await send({ type: "settings", options: next.options });
+      note = next.trimmed;
+    }
+    latest.current = null;
+    running.current = false;
+    setDraft(null);
+    if (saved) setTrimmed(note);
+  };
+
+  const save = (next: Options) => {
+    const targets = Math.min(next.targets, maxTargets(next));
+    const options = { ...next, targets };
+    setDraft(options);
+    setTrimmed(null);
+    latest.current = { options, trimmed: targets < next.targets ? { from: next.targets, to: targets } : null };
+    if (!running.current) void flush();
+  };
+
+  return { options: draft ?? confirmed, saving: draft !== null, trimmed, save };
+}
+
 function Settings(props: {
   options: Options;
   editable: boolean;
   busy: boolean;
-  save: (options: Options) => Promise<boolean>;
+  trimmed: Trimmed | null;
+  save: (options: Options) => void;
 }) {
-  const { options, editable, busy, save } = props;
+  const { options, editable, busy, trimmed, save: change } = props;
   const neutral = options.rows * options.cols - options.targets * 2 - options.shared - options.hazards;
   const mix: [Kind, number][] = [
     ["red", options.targets],
@@ -861,16 +935,6 @@ function Settings(props: {
     ["hazard", options.hazards],
   ];
 
-  // Shrinking the board trims the word count to fit, rather than blocking the change.
-  // The note appears only once the trimmed settings are saved, and clears on the next manual change.
-  const [trimmed, setTrimmed] = useState<{ from: number; to: number } | null>(null);
-  const change = (next: Options) => {
-    const targets = Math.min(next.targets, maxTargets(next));
-    setTrimmed(null);
-    void save({ ...next, targets }).then((saved) => {
-      if (saved && targets < next.targets) setTrimmed({ from: next.targets, to: targets });
-    });
-  };
   const roomFor = (next: Options) => maxTargets(next) >= 2;
   // Turning the timer back on restores the length it had.
   const [lastSeconds, setLastSeconds] = useState(options.seconds || defaults.seconds || 60);
@@ -1087,7 +1151,7 @@ function introRole(me: Seat | undefined): { title: string; text: string } {
   };
 }
 
-function Intro({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
+function Intro({ view, send, busy, openRules }: Pick<Controls, "view" | "send" | "busy"> & { openRules: () => void }) {
   const me = view.seats.find((seat) => seat.id === view.me);
   const role = introRole(me);
   return (
@@ -1101,7 +1165,11 @@ function Intro({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           <p>{role.text}</p>
         </section>
         <section aria-labelledby="round-title">
-          <h2 id="round-title">How a round works</h2>
+          <div className="intro-head">
+            <h2 id="round-title">How a round works</h2>
+            {/* The header’s rules panel stays open when the countdown ends. */}
+            <Btn onClick={openRules}>Keep rules open</Btn>
+          </div>
           <Guide team={me?.team} options={view.options} />
         </section>
       </main>
@@ -1645,7 +1713,7 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
       {inLobby ? (
         <Lobby view={view} send={send} busy={busy} />
       ) : view.phase === "intro" ? (
-        <Intro view={view} send={send} busy={busy} />
+        <Intro view={view} send={send} busy={busy} openRules={() => setPanel("rules")} />
       ) : (
         <Game view={view} send={send} busy={busy} />
       )}

@@ -276,8 +276,8 @@ export function act(g: Game, id: string, action: Action, now: number): void {
       check(target.role !== "display", "The room screen stays public.");
       const { role, team } = action;
       check(
-        role !== "table" || host,
-        "Only the host can set up the shared table.",
+        host || (target.role !== "table" && role !== "table"),
+        "Only the host can change the pass-around device.",
       );
       check(
         role === "operator" || role === "player"
