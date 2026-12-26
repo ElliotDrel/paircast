@@ -1,0 +1,24 @@
+# Paircast · design history
+
+## Purpose
+
+Friends sitting together should be able to play with no physical equipment. Conversation happens around the table. Phones carry private instructions and handle the bookkeeping. A shared display is optional. Aim for a room ready in 30 seconds.
+
+## Options considered
+
+- Playing an existing online game is still the fastest way to play that particular game. Two browser sessions demonstrated the value of a spectator display, quick role selection, restoring a seat, and separating a nomination from a confirmed guess. One alternative put part of the grid off screen on a phone and let any player switch to the private view.
+- An early experiment used a random pair, five rounds, and three points for both words. A later proposal added steals and two or three chosen targets. These limited the creativity of the clue giver. The direction changed to open-ended clues with any eligible hit counting.
+- An early board proposed two shared words. The default changed to five red, five blue, five neutral, and one hazard. Shared words are optional. Fixed boards, mandatory typed clues, player accounts, chat, and an installed app added friction.
+- The original word library started with 1,358 distinct candidates. Review favored short, familiar words that suggest several connections. We removed confusing spoken pairs and tested sample grids. Keep the resulting 1,024 prompts in editable JSON. Avoid repeating words on rematches.
+- A local Node experiment used polling and an in-memory room. Cloudflare Durable Objects were also considered. The selected stack is a single Next.js application on Vercel and one Supabase Postgres table with Realtime notifications. Keep the word library in the repo. Keep game state out of shared links.
+- Earlier milestones separated core logic, multiplayer, polish, testing and deployment. The delivery target is now one complete playable release on main. No inherited visual theme. Long-term statistics, accounts, custom decks and expansions can wait.
+
+## Release rules
+
+Both operators privately commit a clue and a count, then announce their clues aloud. Both teams build ordered guesses at the same time. Only teammates see pending picks. Every nomination is reversible until one player locks the team's list. Teams may stop early. Resolve both lists together. A hazard anywhere kills that team's entire list. Otherwise score in order until a neutral or opposing word, which ends that list. An opposing word scores for its owner. A shared word picked by both scores for neither. Count each tile at most once. First to reach the target wins, with higher score breaking simultaneous finishes and an equal finish a draw. This simultaneous commitment and shared reveal are the central difference from a sequential guessing game.
+
+## Product and engineering
+
+- Room code, QR, native sharing and copy link. A nickname and browser-local seat credential restore the same view after navigation. Keep host controls independent of role. A shared table device may enter both teams' choices in person when no individual player devices are seated. A spectator only watches.
+- One room snapshot with host, roster, options, board, scores, commitments, ordered picks and a short log. Only the server sees the full state. Notify clients by version and refetch a filtered view. Reconnect on visibility changes and reconcile missed events. Protect stale writes, host disconnection and idle expiry after 24 hours.
+- Test phone and desktop layouts, accessibility, each control, role privacy, collisions, reconnects, clocks, rematches, and invite flows. Confirm production works outside the host's session. Publish only the game, public documentation, and sanitized tooling. Never commit credentials or session history.
