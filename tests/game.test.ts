@@ -353,7 +353,7 @@ test("hazard after a stop cancels the entire list, preserving the other team's s
   assert.deepEqual(g.score, { red: 0, blue: 1 });
   assert.equal(g.board[h].claimed, "spent");
   assert.equal(g.board[r].claimed, undefined);
-  assert.match(g.log[0], /hazard/);
+  assert.match(g.log[0], /Red hit a hazard/);
 });
 
 test("shared ties consume one tile, stopped picks cannot block a shared claim", () => {
@@ -362,6 +362,7 @@ test("shared ties consume one tile, stopped picks cannot block a shared claim", 
     b = tile(g, "shared", 1);
   play(g, [a, tile(g, "neutral"), b], [b, a]);
   assert.equal(g.board[a].claimed, "spent");
+  assert.ok(g.log[0].includes(`${g.board[a].word} tied, no points`));
   assert.equal(g.board[b].claimed, "blue");
   assert.deepEqual(g.score, { red: 0, blue: 1 });
 });

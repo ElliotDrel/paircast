@@ -21,15 +21,32 @@ test("the host can replace a shared device while guesses are pending", async ({
   const blue = await join("Blue");
   await button(blue, /Be Blue.s operator/).click();
   const desk = await join("Desk");
+  await desk.setViewportSize({ width: 320, height: 568 });
   await button(host, /Change Desk.s seat/).click();
   await button(host, "Shared table").click();
+  for (const label of ["Rows", "Columns"]) {
+    const group = host.getByRole("group", { name: label, exact: true });
+    for (const value of ["5", "6"]) {
+      await group.getByRole("button", { name: /increase/i }).click();
+      await expect(group.locator("output")).toHaveText(value);
+    }
+  }
   await button(host, "Start game").click();
   await Promise.all([host, blue].map((p) => button(p, "Lock clue").click()));
   await button(desk, /Enter Red.s picks/).click();
   const tile = desk.locator("button.tile").first();
   const word = await tile.locator(".word").innerText();
+  await desk.context().setOffline(true);
+  await tile.click();
+  await expect(desk.getByText(/Lost connection/)).toBeVisible();
+  await expect(desk.locator(".badge-red")).toHaveCount(0);
+  await desk.context().setOffline(false);
   await tile.click();
   await expect(button(desk, "Lock 1 pick")).toBeEnabled();
+  await desk.evaluate(() => window.scrollTo(0, 0));
+  const bottom = await desk.locator(".tile").last().boundingBox();
+  const controls = await desk.locator(".dock").boundingBox();
+  expect(bottom!.y + bottom!.height).toBeLessThanOrEqual(controls!.y + 1);
   await desk.context().close();
   const backup = await browser.newPage();
   await backup.goto(host.url());
@@ -45,7 +62,7 @@ test("the host can replace a shared device while guesses are pending", async ({
   await button(backup, /Enter Red.s picks/).click();
   await expect(button(backup, "Lock 1 pick")).toBeEnabled();
   await expect(backup.locator(".tile-by-red .word")).toHaveText(word);
-  await expect(backup.locator(".tile-plain")).toHaveCount(16);
+  await expect(backup.locator(".tile-plain")).toHaveCount(36);
   await Promise.all([blue, backup].map((p) => p.context().close()));
 });
 

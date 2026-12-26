@@ -166,16 +166,28 @@ function Stepper(props: {
   min: number;
   max: number;
   off?: boolean;
+  // Id of the visible note that explains why a button is blocked.
+  why?: string;
   set: (value: number) => void;
 }) {
-  const { label, value, min, max, off = false, set } = props;
+  const { label, value, min, max, off = false, why, set } = props;
   return (
     <div className="stepper" role="group" aria-label={label}>
-      <Btn aria-label={`${label}: decrease`} off={off || value <= min} onClick={() => set(value - 1)}>
+      <Btn
+        aria-label={`${label}: decrease`}
+        aria-describedby={why && value <= min ? why : undefined}
+        off={off || value <= min}
+        onClick={() => set(value - 1)}
+      >
         −
       </Btn>
       <output aria-live="polite">{value}</output>
-      <Btn aria-label={`${label}: increase`} off={off || value >= max} onClick={() => set(value + 1)}>
+      <Btn
+        aria-label={`${label}: increase`}
+        aria-describedby={why && value >= max ? why : undefined}
+        off={off || value >= max}
+        onClick={() => set(value + 1)}
+      >
         +
       </Btn>
     </div>
@@ -218,15 +230,13 @@ function Board(props: {
   pick?: (index: number) => void;
   full?: boolean;
   staged?: boolean;
-  busy?: boolean;
 }) {
-  const { board, rows, cols, picks = noPicks, pick, full = false, staged = false, busy = false } = props;
+  const { board, rows, cols, picks = noPicks, pick, full = false, staged = false } = props;
   return (
     <div
       className={`board ${staged ? "board-staged" : ""}`}
       role="group"
       aria-label="Word board"
-      aria-busy={busy || undefined}
       style={{ "--rows": rows, "--cols": cols } as CSSProperties}
     >
       {board.map((tile, index) => {
@@ -775,23 +785,44 @@ function Settings(props: {
         {options.shared > 0 && `, ${options.shared} shared`}, {neutral} neutral, {plural(options.hazards, "hazard")}
       </p>
 
-      {steps.map(({ key, label, min, max }) => (
-        <div className="setting" key={key}>
-          <span>{label}</span>
-          {editable ? (
-            <Stepper
-              label={label}
-              value={options[key]}
-              min={key === "targets" || roomFor({ ...options, [key]: options[key] - 1 }) ? min : options[key]}
-              max={key === "targets" || roomFor({ ...options, [key]: options[key] + 1 }) ? max : options[key]}
-              off={busy}
-              set={(value) => change({ ...options, [key]: value })}
-            />
-          ) : (
-            <strong>{options[key]}</strong>
-          )}
-        </div>
-      ))}
+      {steps.map(({ key, label, min, max }) => {
+        const value = options[key];
+        // Only limits caused by a lack of room need a reason; 3 and 6 are plain bounds.
+        // Only suggest growing the board while it can still grow (6×6 is the largest).
+        const canGrow = options.rows < 6 || options.cols < 6;
+        let why = "";
+        if (key === "targets") {
+          if (value >= max) why = "That’s the most words per team this board can fit.";
+        } else if (key === "rows" || key === "cols") {
+          if (value > min && !roomFor({ ...options, [key]: value - 1 })) why = "No room to shrink. Remove shared words or hazards first.";
+        } else if (value < max && !roomFor({ ...options, [key]: value + 1 })) {
+          why = canGrow ? "No room for more. Add rows or columns first." : "No room for more.";
+        }
+        const whyId = `why-${key}`;
+        return (
+          <div className="setting" key={key}>
+            <span>{label}</span>
+            {editable ? (
+              <Stepper
+                label={label}
+                value={value}
+                min={why && (key === "rows" || key === "cols") ? value : min}
+                max={why && (key === "shared" || key === "hazards") ? value : max}
+                off={busy}
+                why={why ? whyId : undefined}
+                set={(next) => change({ ...options, [key]: next })}
+              />
+            ) : (
+              <strong>{value}</strong>
+            )}
+            {editable && why && (
+              <p id={whyId} className="why">
+                {why}
+              </p>
+            )}
+          </div>
+        );
+      })}
       <label className="setting">
         <span>Time for each step</span>
         {editable ? (
@@ -941,7 +972,12 @@ function ClueForm({ view, send, busy, team }: Pick<Controls, "view" | "send" | "
       )}
       <div className="clue-number">
         <span>Words it links</span>
-        <Stepper label="Words it links" value={count} min={1} max={max} set={setCount} />
+        <Stepper label="Words it links" value={count} min={1} max={max} why={count >= max ? "clue-why" : undefined} set={setCount} />
+        {count >= max && (
+          <p id="clue-why" className="why">
+            Only {plural(max, "word")} left.
+          </p>
+        )}
       </div>
       <Btn type="submit" look="main" off={busy || needsText}>
         Lock clue
@@ -1048,14 +1084,7 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           picks={picks}
           staged={showAll}
           full={chosen >= limit}
-          busy={busy && Boolean(picker)}
-          pick={
-            picker
-              ? (index) => {
-                  if (!busy) void send({ type: "pick", team: picker, index });
-                }
-              : undefined
-          }
+          pick={picker ? (index) => void send({ type: "pick", team: picker, index }) : undefined}
         />
       </div>
 
@@ -1095,7 +1124,7 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           <div className="row row-fill">
             {me?.role === "table" && <Btn onClick={() => setOpened(null)}>Hide picks</Btn>}
             <Btn look="main" off={busy} onClick={() => lock(picker)}>
-              {view.picks[picker].length ? `Lock ${plural(view.picks[picker].length, "pick")}` : "Lock without picking"}
+              {busy ? "Saving…" : view.picks[picker].length ? `Lock ${plural(view.picks[picker].length, "pick")}` : "Lock without picking"}
             </Btn>
           </div>
         )}
@@ -1272,9 +1301,6 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
           <Mark />
           <span className="bar-name">Paircast</span>
         </button>
-        <span className="bar-state" role="status">
-          {connected ? "" : "Reconnecting…"}
-        </span>
         {!inLobby && (
           <button type="button" className="bar-code" onClick={() => setPanel("invite")} aria-label={`Invite to room ${view.code}`}>
             {view.code}
@@ -1288,6 +1314,7 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
           className="btn-icon"
           aria-label="Mute sound"
           aria-pressed={muted}
+          title={muted ? "Sound is muted. Tap to unmute." : "Sound is on. Tap to mute."}
           onClick={() => writeStorage("paircast-muted", muted ? "0" : "1")}
         >
           <Icon name={muted ? "muted" : "sound"} />
@@ -1296,6 +1323,10 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
           <Icon name="menu" />
         </Btn>
       </header>
+      {/* Its own full-width line, so the message is never squeezed beside the buttons. */}
+      <p className={`bar-state ${connected ? "" : "bar-state-on"}`} role="status">
+        {connected ? null : "Reconnecting…"}
+      </p>
 
       {view.canTakeHost && (
         <div className="takeover" role="status">

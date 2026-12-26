@@ -13,6 +13,27 @@ import {
 import { Home, Room } from "./Interface";
 import { Status } from "./Status";
 
+function previewPick(
+  room: View,
+  { team, index }: Extract<Action, { type: "pick" }>,
+) {
+  const picks = [...room.picks[team]];
+  const authors = [...room.nominations[team]];
+  const at = picks.indexOf(index);
+  if (at < 0) {
+    picks.push(index);
+    authors.push(room.me);
+  } else {
+    picks.splice(at, 1);
+    authors.splice(at, 1);
+  }
+  return {
+    ...room,
+    picks: { ...room.picks, [team]: picks },
+    nominations: { ...room.nominations, [team]: authors },
+  };
+}
+
 export default function Page() {
   const [room, setRoom] = useState<View | null>(null);
   const [code, setCode] = useState("");
@@ -25,9 +46,14 @@ export default function Page() {
   const joining = useRef<{ code: string; token: string } | null>(null);
   const sending = useRef(false);
   const current = useRef<View | null>(null);
+  const [draft, setDraft] = useState<View | null>(null);
+  const lastPick = useRef<Promise<boolean> | null>(null);
 
   const exit = useCallback(() => {
     const last = current.current?.code;
+    lastPick.current = null;
+    setDraft(null);
+    setBusy(false);
     setLastRoom(last && tokenFor(last) ? last : "");
     seat.current = "";
     current.current = null;
@@ -136,8 +162,39 @@ export default function Page() {
     [accept, exit],
   );
 
+  const shown =
+    room?.phase === "picks" &&
+    draft?.id === room.id &&
+    draft.round === room.round
+      ? { ...room, picks: draft.picks, nominations: draft.nominations }
+      : room;
+
   const send = async (action: Action) => {
-    if (sending.current) return false;
+    if (action.type === "pick" && shown?.phase === "picks") {
+      if (sending.current) return false;
+      unlockAudio();
+      setError("");
+      setBusy(true);
+      setDraft(previewPick(shown, action));
+      // Each tap expects the exact list the player saw. A failed write
+      // cancels dependent taps instead of replaying them on a changed list.
+      const previous = lastPick.current ?? Promise.resolve(true);
+      const token = seat.current;
+      const saved = previous.then(
+        (ok) => ok && seat.current === token && sync(action, shown),
+      );
+      lastPick.current = saved;
+      try {
+        return await saved;
+      } finally {
+        if (lastPick.current === saved) {
+          lastPick.current = null;
+          setDraft(null);
+          setBusy(false);
+        }
+      }
+    }
+    if (sending.current || lastPick.current) return false;
     unlockAudio();
     sending.current = true;
     setBusy(true);
@@ -218,9 +275,9 @@ export default function Page() {
   return (
     <>
       {!loading &&
-        (room ? (
+        (shown ? (
           <Room
-            view={room}
+            view={shown}
             send={send}
             connected={connected}
             busy={busy}

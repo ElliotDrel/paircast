@@ -51,18 +51,42 @@ test("four friends play a full game, restore a seat and rematch", async ({
   await redPlayer.reload();
   await expect(redPlayer.locator(".tile-plain")).toHaveCount(16);
   await expect(redPlayer.locator(".tile-red")).toHaveCount(0);
+  // Hold the first pick until the second tap is visible, even on a fast network.
+  let release!: () => void;
+  const firstTap = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  await redPlayer.route("**/api/room", async (route) => {
+    if (
+      route.request().postDataJSON()?.action?.type === "pick" &&
+      ++writes === 1
+    )
+      await firstTap;
+    await route.continue();
+  });
   for (let round = 0; round < 3; round++) {
     await Promise.all([host, blue].map((p) => button(p, "Lock clue").click()));
     await expect(button(redPlayer, "Lock without picking")).toBeVisible();
     const picks = words.slice(2 * round, 2 * round + 2);
-    for (const [i, word] of picks.entries()) {
+    for (const word of picks) {
       await redPlayer
         .locator("button.tile")
         .filter({ hasText: new RegExp("^" + word + "$") })
         .click();
-      await expect(
-        button(redPlayer, new RegExp("Lock " + (i + 1) + " pick")),
-      ).toBeEnabled();
+    }
+    if (!round) {
+      try {
+        await expect(redPlayer.locator(".badge-red")).toHaveCount(2);
+        await expect(button(redPlayer, /Saving/)).toBeDisabled();
+      } finally {
+        release();
+      }
+      await expect(button(redPlayer, "Lock 2 picks")).toBeEnabled();
+      await redPlayer.reload();
+      await expect(redPlayer.locator(".pick-list-red li")).toHaveText(
+        picks.map((word) => new RegExp(word)),
+      );
     }
     if (!round) await snapshot(redPlayer, "picks");
     await expect(bluePlayer.locator(".badge-red")).toHaveCount(0);

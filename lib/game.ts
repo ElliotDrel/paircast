@@ -168,14 +168,15 @@ function resolve(g: Game) {
   const hits = new Map<number, Team[]>();
   const notes: string[] = [];
   for (const t of teams) {
+    const name = t === "red" ? "Red" : "Blue";
     const picks = g.picks[t];
     const hazards = picks.filter((i) => g.board[i].kind === "hazard");
     if (hazards.length) {
       for (const i of hazards) g.board[i].claimed = "spent";
-      notes.push(`${t} hit a hazard`);
+      notes.push(`${name} hit a hazard`);
       continue;
     }
-    if (!picks.length) notes.push(`${t} passed`);
+    if (!picks.length) notes.push(`${name} passed`);
     for (const i of picks) {
       hits.set(i, [...(hits.get(i) ?? []), t]);
       const kind = g.board[i].kind;
@@ -186,7 +187,7 @@ function resolve(g: Game) {
   for (const [i, pickers] of hits) {
     const tile = g.board[i];
     if (tile.kind === "shared" && pickers.length > 1)
-      notes.push(`${tile.word} tied`);
+      notes.push(`${tile.word} tied, no points`);
     tile.claimed =
       tile.kind === "shared"
         ? pickers.length === 1
