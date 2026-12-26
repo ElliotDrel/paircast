@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 import { resolve } from "node:path";
 
 const config: NextConfig = {
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   devIndicators: false,
   poweredByHeader: false,
   outputFileTracingRoot: resolve("."),
