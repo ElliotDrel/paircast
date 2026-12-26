@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, FormEvent, ReactNode } from "react";
 import QRCode from "react-qr-code";
-import { teams } from "../lib/types";
+import { defaults, teams } from "../lib/types";
 import type { Controls, Kind, Options, Role, Seat, Team, Tile, View } from "../lib/types";
 
 const teamName: Record<Team, string> = { red: "Red", blue: "Blue" };
@@ -90,12 +90,12 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
   );
 }
 
+// Red is always a circle and Blue always a square, here and on every tile and badge.
 export function Mark() {
   return (
-    <svg className="mark" viewBox="0 0 48 32" aria-hidden="true">
-      <path className="mark-red" d="M3 23C12 23 13 8 24 8s12 15 21 15" />
-      <path className="mark-blue" d="M3 9c9 0 10 15 21 15" />
-      <path className="mark-blue" d="M24 24C35 24 36 9 45 9" />
+    <svg className="mark" viewBox="0 0 44 24" aria-hidden="true">
+      <circle className="mark-red" cx="12" cy="12" r="10.5" />
+      <rect className="mark-blue" x="23" y="2" width="20" height="20" rx="2" />
     </svg>
   );
 }
@@ -103,15 +103,15 @@ export function Mark() {
 // Shape as well as color, so the key never depends on color vision.
 function Glyph({ kind }: { kind: Kind }) {
   return (
-    <svg className="glyph" viewBox="0 0 12 12" aria-hidden="true">
-      {kind === "red" && <circle cx="6" cy="6" r="4.500" fill="currentColor" />}
-      {kind === "blue" && <rect x="1.800" y="1.800" width="8.400" height="8.400" fill="currentColor" />}
+    <svg className={`glyph glyph-${kind}`} viewBox="0 0 12 12" aria-hidden="true">
+      {kind === "red" && <circle cx="6" cy="6" r="5" />}
+      {kind === "blue" && <rect x="1.2" y="1.2" width="9.6" height="9.6" />}
       {kind === "neutral" && <path d="M2 6h8" />}
       {kind === "hazard" && <path d="M2 2l8 8M10 2l-8 8" />}
       {kind === "shared" && (
         <>
-          <circle cx="6" cy="6" r="4.300" fill="none" stroke="currentColor" strokeWidth="1.400" />
-          <path d="M6 1.700a4.300 4.300 0 0 1 0 8.600z" fill="currentColor" stroke="none" />
+          <path className="half-red" d="M5.3 1a5 5 0 0 0 0 10z" />
+          <path className="half-blue" d="M6.7 1.200h4.300v9.600h-4.300z" />
         </>
       )}
     </svg>
@@ -196,30 +196,6 @@ function Stepper(props: {
 
 /* ---------- board ---------- */
 
-function Cord({ team, picks, rows, cols }: { team: Team; picks: number[]; rows: number; cols: number }) {
-  // Red hangs from each tile's top-left badge, blue from the top-right one.
-  const points = picks.map((index) => ({
-    x: (index % cols) + (team === "blue" ? 1 : 0),
-    y: Math.floor(index / cols),
-  }));
-  return (
-    <svg className={`cord cord-${team}`} viewBox={`0 0 ${cols} ${rows}`} preserveAspectRatio="none" aria-hidden="true">
-      {points.slice(1).map((to, i) => {
-        const from = points[i];
-        const bendX = (from.x + to.x) / 2 + (to.y - from.y) * 0.08;
-        const bendY = (from.y + to.y) / 2 + (from.y === to.y ? 0.16 : 0.08);
-        const d = `M${from.x} ${from.y}Q${bendX} ${bendY} ${to.x} ${to.y}`;
-        return (
-          <g key={`${picks[i]}-${picks[i + 1]}`} style={{ "--step": i + 1 } as CSSProperties}>
-            <path className="cord-core" d={d} />
-            <path className="cord-twist" d={d} />
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 const noPicks: Record<Team, number[]> = { red: [], blue: [] };
 
 function Board(props: {
@@ -248,7 +224,8 @@ function Board(props: {
         const className = [
           "tile",
           `tile-${tone}`,
-          tile.claimed ? "tile-claimed" : "",
+          // Words settled this round stay vivid. Older ones fade back.
+          tile.claimed ? (chosenBy.length ? "tile-fresh" : "tile-claimed") : "",
           chosenBy.length === 1 ? `tile-by-${chosenBy[0]}` : "",
           chosenBy.length === 2 ? "tile-by-both" : "",
         ].join(" ");
@@ -262,7 +239,7 @@ function Board(props: {
               const place = picks[team].indexOf(index);
               return (
                 <span key={team} className={`badge badge-${team}`} style={{ "--step": place } as CSSProperties}>
-                  <span className="sr">, {teamName[team]} pick </span>
+                  <span className="sr">, {teamName[team]} guess </span>
                   {place + 1}
                 </span>
               );
@@ -290,56 +267,84 @@ function Board(props: {
           </div>
         );
       })}
-      {teams.map((team) => (
-        <Cord key={team} team={team} picks={picks[team]} rows={rows} cols={cols} />
-      ))}
     </div>
   );
 }
 
-/* ---------- rules ---------- */
+/* ---------- how to play ---------- */
 
-function Rules() {
+const exampleBoard: Tile[] = ["Moon", "Toast", "Owl", "Piano"].map((word) => ({ word }));
+
+function Guide({ team = null, options = defaults, full = false }: { team?: Team | null; options?: Options; full?: boolean }) {
+  const own = team ?? "red";
+  const picks: Record<Team, number[]> = { ...noPicks, [own]: [0, 2] };
   return (
-    <div className="prose">
-      <p>
-        Split into Red and Blue. Each team has one operator, who can see which words belong to whom. Everyone else
-        guesses.
-      </p>
-      <ol>
+    <div className="guide">
+      <ol className="guide-steps">
         <li>
-          <strong>Clue.</strong> Both operators secretly settle on a clue and how many words it links, then say it out
-          loud once both are locked.
+          <strong>Operators choose a clue.</strong> One word and a number. When both are ready, they say them aloud.
         </li>
         <li>
-          <strong>Pick.</strong> Both teams tap words at the same time, up to the number in their clue. You can stop
-          early. Put your surest word first, and tap a word again to take it back. One teammate locks the list for
-          everyone.
+          <strong>Guessers pick words.</strong> Both teams pick at the same time, surest word first.
         </li>
         <li>
-          <strong>Reveal.</strong> Both lists are opened together and scored in order.
+          <strong>The guesses open together.</strong> First to {options.targets} points wins.
         </li>
       </ol>
-      <h3>What each word does</h3>
-      <ul className="key-list">
-        <li>
-          <Glyph kind="red" /> <Glyph kind="blue" /> Your own words score a point. The other team’s word scores for them and
-          ends your list.
-        </li>
-        <li>
-          <Glyph kind="neutral" /> A neutral word ends your list.
-        </li>
-        <li>
-          <Glyph kind="hazard" /> A hazard anywhere in your list cancels the whole list, even the words before it.
-        </li>
-        <li>
-          <Glyph kind="shared" /> A shared word scores for either team, but for nobody if both pick it.
-        </li>
-      </ul>
-      <p>
-        The first team to reach the target wins. If both get there in the same round, the higher score wins, and equal
-        scores are a draw.
-      </p>
+
+      <figure className="example">
+        <p>
+          {teamName[own]}’s operator says <strong>“Night, 2”</strong>
+        </p>
+        <div aria-hidden="true">
+          <Board board={exampleBoard} rows={1} cols={4} picks={picks} />
+        </div>
+        <figcaption>Two words fit “night”, so {teamName[own]}’s guessers pick Moon and Owl.</figcaption>
+      </figure>
+
+      <dl className="key-list">
+        <div>
+          <dt>
+            {team ? <Glyph kind={team} /> : <Mark />} Your team’s word
+          </dt>
+          <dd>1 point</dd>
+        </div>
+        <div>
+          <dt>
+            {team ? <Glyph kind={other(team)} /> : <Mark />} Other team’s word
+          </dt>
+          <dd>Their point. Your later guesses don’t count</dd>
+        </div>
+        <div>
+          <dt>
+            <Glyph kind="neutral" /> Neutral
+          </dt>
+          <dd>Your later guesses don’t count</dd>
+        </div>
+        {(full || options.hazards > 0) && (
+          <div>
+            <dt>
+              <Glyph kind="hazard" /> Hazard
+            </dt>
+            <dd>None of your guesses count this round</dd>
+          </div>
+        )}
+        {(full || options.shared > 0) && (
+          <div>
+            <dt>
+              <Glyph kind="shared" /> Shared word
+            </dt>
+            <dd>1 point for either team, or nothing if both pick it</dd>
+          </div>
+        )}
+      </dl>
+
+      {full && (
+        <p>
+          If both teams reach {options.targets} in the same round, the higher score wins. Equal scores are a draw. You can guess fewer words than the number, or none. Until the other team submits, you can edit what you
+          submitted.
+        </p>
+      )}
     </div>
   );
 }
@@ -358,7 +363,7 @@ export function Home({
   lastRoom,
 }: {
   code: string;
-  enter: (name: string, code?: string) => Promise<boolean>;
+  enter: (name: string, code?: string, display?: boolean) => Promise<boolean>;
   busy: boolean;
   lastRoom?: string;
 }) {
@@ -367,10 +372,13 @@ export function Home({
   const [typedCode, setTypedCode] = useState<string | null>(null);
   const [rules, setRules] = useState(false);
   const [missingName, setMissingName] = useState(false);
+  const [screen, setScreen] = useState(false);
   const nameInput = useRef<HTMLInputElement>(null);
 
+  const invite = cleanCode(code);
+  const invited = invite.length === 5;
   const name = typedName ?? savedName;
-  const room = cleanCode(typedCode ?? code);
+  const room = invited ? invite : cleanCode(typedCode ?? code);
   const joining = room.length > 0;
   const ready = !joining || room.length === 5;
   const previous = cleanCode(lastRoom ?? "");
@@ -385,14 +393,15 @@ export function Home({
       return;
     }
     writeStorage("paircast-name", trimmed);
+    setScreen(false);
     void enter(trimmed, joining ? room : undefined);
   }
 
   return (
-    <main className={`home ${code ? "home-invited" : ""}`}>
+    <main className="home">
       <div className="home-intro">
         <h1>Paircast</h1>
-        <p>A word game for two teams in one room. Everyone clues at once, guesses at once and finds out at once.</p>
+        <p>A word game for two teams in the same room. One clue, a few guesses, and everyone finds out together.</p>
         {previous && !code && (
           <a className="btn btn-main home-return" href={`/?room=${previous}`}>
             Return to room {previous}
@@ -405,57 +414,90 @@ export function Home({
           <Board board={demoBoard} rows={3} cols={3} picks={demoPicks} staged />
         </div>
         <figcaption>
-          <span className="say say-red">Red says “night, three”</span>
-          <span className="say say-blue">Blue says “breakfast, two”</span>
+          <span className="say">
+            <Glyph kind="red" /> Red hears “night, 3”
+          </span>
+          <span className="say">
+            <Glyph kind="blue" /> Blue hears “breakfast, 2”
+          </span>
         </figcaption>
       </figure>
 
-      <form className="home-form" onSubmit={go} noValidate>
-        <label className="field">
-          <span>Your nickname</span>
-          <input
-            ref={nameInput}
-            value={name}
-            onChange={(event) => {
-              setTypedName(event.target.value);
-              setMissingName(false);
-            }}
-            maxLength={16}
-            autoComplete="nickname"
-            enterKeyHint="go"
-            aria-invalid={missingName || undefined}
-            aria-describedby={missingName ? "name-help" : undefined}
-          />
-        </label>
-        {missingName && (
-          <p id="name-help" className="field-error" role="alert">
-            Enter a nickname so your friends know who you are.
-          </p>
+      <div className="home-start">
+        <form className="home-form" onSubmit={go} noValidate>
+          {invited && <h2>Join room {invite}</h2>}
+          <label className="field">
+            <span>Your nickname</span>
+            <input
+              ref={nameInput}
+              value={name}
+              onChange={(event) => {
+                setTypedName(event.target.value);
+                setMissingName(false);
+              }}
+              maxLength={16}
+              autoComplete="nickname"
+              enterKeyHint="go"
+              aria-invalid={missingName || undefined}
+              aria-describedby={missingName ? "name-help" : undefined}
+            />
+          </label>
+          {missingName && (
+            <p id="name-help" className="field-error" role="alert">
+              Enter a nickname so your friends know who you are.
+            </p>
+          )}
+          {!invited && (
+            <label className="field">
+              <span>Room code, if you have one</span>
+              <input
+                className="code-input"
+                value={room}
+                onChange={(event) => setTypedCode(event.target.value)}
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+              />
+            </label>
+          )}
+          <Btn type="submit" look="main" off={busy || !ready}>
+            {busy && !screen ? "Opening the room…" : joining ? "Join room" : "Create a room"}
+          </Btn>
+        </form>
+
+        {!joining && (
+          <section className="home-screen" aria-labelledby="screen-title">
+            <h2 id="screen-title">On a laptop or TV everyone can see?</h2>
+            <p>Make it the room screen. It shows the board while everyone plays on their phones.</p>
+            <Btn
+              off={busy}
+              onClick={() => {
+                setScreen(true);
+                void enter("Room screen", undefined, true);
+              }}
+            >
+              {busy && screen ? "Opening the room…" : "Open a room screen"}
+            </Btn>
+          </section>
         )}
-        <label className="field">
-          <span>Room code, if you have one</span>
-          <input
-            className="code-input"
-            value={room}
-            onChange={(event) => setTypedCode(event.target.value)}
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-          />
-        </label>
-        <Btn type="submit" look="main" off={busy || !ready}>
-          {busy ? "Opening the room…" : joining ? "Join room" : "Create a room"}
-        </Btn>
-        <Btn look="quiet" onClick={() => setRules(true)}>
-          How to play
-        </Btn>
-      </form>
+
+        <div className="home-more">
+          <Btn look="quiet" onClick={() => setRules(true)}>
+            How to play
+          </Btn>
+          {invited && (
+            <Btn look="quiet" onClick={() => window.location.assign(window.location.pathname)}>
+              Start a different room
+            </Btn>
+          )}
+        </div>
+      </div>
 
       {rules && (
         <Modal title="How to play" close={() => setRules(false)}>
-          <Rules />
+          <Guide full />
         </Modal>
       )}
     </main>
@@ -516,7 +558,7 @@ function Invite({ code }: { code: string }) {
   return (
     <div className="invite">
       <div className="invite-qr">
-        <QRCode value={url} size={256} bgColor="#ffffff" fgColor="#21123f" title={`QR code to join room ${code}`} />
+        <QRCode value={url} size={256} bgColor="#ffffff" fgColor="#000000" title={`QR code to join room ${code}`} />
       </div>
       <div className="invite-text">
         <p>Scan or enter this code</p>
@@ -538,6 +580,15 @@ function Invite({ code }: { code: string }) {
 
 /* ---------- lobby ---------- */
 
+function roleLabel(seat: Seat) {
+  if (seat.role === "display") return "Room screen";
+  if (seat.role === "table") return "Pass-around device";
+  if (!seat.team || seat.role === "spectator") return "Watching";
+  return `${teamName[seat.team]} ${seat.role === "operator" ? "operator" : "guesser"}`;
+}
+
+const hostName = (host: Seat | undefined) => (host && host.role !== "display" ? host.name : "the host");
+
 function PersonTags({ seat, view }: { seat: Seat; view: View }) {
   return (
     <>
@@ -547,14 +598,36 @@ function PersonTags({ seat, view }: { seat: Seat; view: View }) {
   );
 }
 
+function missingSeats(view: View) {
+  const has = (role: Role, team: Team) => view.seats.some((seat) => seat.role === role && seat.team === team);
+  const passing = view.seats.some((seat) => seat.role === "table");
+  return teams.flatMap((team) => [
+    ...(has("operator", team) ? [] : [`${teamName[team]} operator`]),
+    ...(passing || has("player", team) ? [] : [`${teamName[team]} guesser`]),
+  ]);
+}
+
+function seatPrompt(me: Seat | undefined, isHost: boolean) {
+  if (me?.role === "display")
+    return `This is the room screen. Everyone picks a seat on their own phone.${isHost ? " Tap a name to move someone." : ""}`;
+  if (me?.role === "table") return "This device will be passed between the teams to enter guesses.";
+  if (!me?.team) return "You don’t have a seat yet. Pick one below.";
+  return me.role === "operator"
+    ? `You’re ${teamName[me.team]}’s operator. Keep your screen hidden once the game starts.`
+    : `You’re guessing for ${teamName[me.team]}.`;
+}
+
 function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
   const [editing, setEditing] = useState<string | null>(null);
   const isHost = view.me === view.host;
   const me = view.seats.find((seat) => seat.id === view.me);
   const host = view.seats.find((seat) => seat.id === view.host);
   const edited = view.seats.find((seat) => seat.id === editing);
-  const watchers = view.seats.filter((seat) => seat.role === "spectator" || seat.role === "table" || !seat.team);
+  const canSit = me?.role !== "display";
+  const devices = view.seats.filter((seat) => seat.role === "display" || seat.role === "table");
+  const watchers = view.seats.filter((seat) => !devices.includes(seat) && (seat.role === "spectator" || !seat.team));
   const table = view.seats.find((seat) => seat.role === "table");
+  const missing = missingSeats(view);
   // A seat is taken when someone other than the person being seated holds it.
   const takenBy = (role: Role, team: Team | null, who: string) =>
     view.seats.some((seat) => seat.id !== who && seat.role === role && (role === "table" || seat.team === team));
@@ -562,16 +635,19 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
   const sit = (id: string, role: Role, team: Team | null) => send({ type: "seat", id, role, team });
 
   const person = (seat: Seat) => {
+    const label = roleLabel(seat);
     const inside = (
       <>
         <span className="person-name">{seat.name}</span>
         <PersonTags seat={seat} view={view} />
-        {seat.role === "table" && <span className="tag">Shared table</span>}
+        {(seat.role === "table" || seat.role === "display") && seat.name !== label && <span className="tag">{label}</span>}
       </>
     );
+    // A room screen keeps its role, so the host can only remove one that isn't hosting.
+    const canChange = isHost && (seat.role !== "display" || seat.id !== view.host);
     return (
       <li key={seat.id}>
-        {isHost ? (
+        {canChange ? (
           <button type="button" className="person" onClick={() => setEditing(seat.id)} aria-label={`Change ${seat.name}’s seat`}>
             {inside}
             <span className="person-edit" aria-hidden="true">
@@ -587,7 +663,7 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
 
   return (
     <>
-      <main className="lobby">
+      <main className={`lobby ${isHost ? "lobby-host" : ""}`}>
         <section className="lobby-invite" aria-label="Invite friends">
           <Invite code={view.code} />
         </section>
@@ -601,7 +677,7 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               </Btn>
             )}
           </div>
-          {isHost && <p className="hint">Shuffle also seats watchers, but keeps the shared table.</p>}
+          <p className="seat-prompt">{seatPrompt(me, isHost)}</p>
           <div className="sides">
             {teams.map((team) => {
               const operators = view.seats.filter((seat) => seat.team === team && seat.role === "operator");
@@ -609,51 +685,73 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               const mine = me?.team === team ? me.role : null;
               return (
                 <div key={team} className={`side side-${team}`}>
-                  <h2>{teamName[team]}</h2>
-                  <h3>Operator, gives the clues</h3>
-                  <ul>{operators.map(person)}</ul>
-                  {!(me?.team === team && me.role === "operator") && (
-                    <Btn
-                      className="btn-seat"
-                      off={busy || operators.length > 0}
-                      onClick={() => sit(view.me, "operator", team)}
-                    >
-                      {operators.length > 0 ? `${teamName[team]} operator seat taken` : `Be ${teamName[team]}’s operator`}
-                    </Btn>
-                  )}
-                  <h3>Players, guess the words</h3>
-                  <ul>{players.map(person)}</ul>
-                  {mine !== "player" && (
+                  <h2>
+                    <Glyph kind={team} /> {teamName[team]}
+                  </h2>
+                  <h3>
+                    Operator <small>Sees the key and gives clues</small>
+                  </h3>
+                  {operators.length > 0 && <ul>{operators.map(person)}</ul>}
+                  {operators.length === 0 &&
+                    (canSit ? (
+                      <Btn className="btn-seat" off={busy} onClick={() => sit(view.me, "operator", team)}>
+                        Be {teamName[team]}’s operator
+                      </Btn>
+                    ) : (
+                      <p className="side-empty">Nobody yet</p>
+                    ))}
+                  <h3>
+                    Guessers <small>Talk it over and pick words</small>
+                  </h3>
+                  {players.length > 0 && <ul>{players.map(person)}</ul>}
+                  {canSit && mine !== "player" && (
                     <Btn className="btn-seat" off={busy} onClick={() => sit(view.me, "player", team)}>
-                      Play for {teamName[team]}
+                      Guess for {teamName[team]}
                     </Btn>
                   )}
+                  {!canSit && players.length === 0 && <p className="side-empty">Nobody yet</p>}
                 </div>
               );
             })}
           </div>
+
+          {devices.length > 0 && (
+            <div className="watchers">
+              <h2>Shared devices</h2>
+              <ul>{devices.map(person)}</ul>
+            </div>
+          )}
           <div className="watchers">
             <h2>Watching</h2>
-            {watchers.length > 0 ? <ul>{watchers.map(person)}</ul> : <p>Nobody is watching.</p>}
-            <div className="row">
-              {me?.role !== "spectator" && (
+            {watchers.length > 0 ? (
+              <ul>{watchers.map(person)}</ul>
+            ) : (
+              <p className="hint">Everyone has a seat. Latecomers appear here first.</p>
+            )}
+            {canSit && me?.role !== "spectator" && (
+              <div className="row">
                 <Btn off={busy} onClick={() => sit(view.me, "spectator", null)}>
                   Just watch
                 </Btn>
-              )}
-              {isHost && me?.role !== "table" && (
-                <Btn off={busy || Boolean(table)} onClick={() => sit(view.me, "table", null)}>
-                  {table ? "Shared table taken" : "Make this the shared table"}
-                </Btn>
-              )}
-            </div>
-            {isHost && (
-              <p className="hint">
-                A shared table is one device in the middle where both teams enter their picks. Only the operators need
-                their own phones.
-              </p>
+              </div>
             )}
           </div>
+          {isHost && !table && (
+            <details className="fold">
+              <summary>Not enough phones?</summary>
+              <p>
+                Pass one device between the guessers. Each team enters its guesses in turn, so only the operators need
+                their own phones. This is different from a room screen, which everyone watches and nobody taps.
+              </p>
+              {canSit ? (
+                <Btn off={busy} onClick={() => sit(view.me, "table", null)}>
+                  Pass this device around
+                </Btn>
+              ) : (
+                <p>To set one up, join from that device, then tap its name here.</p>
+              )}
+            </details>
+          )}
         </section>
 
         <Settings
@@ -669,8 +767,12 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           {view.canStart
             ? isHost
               ? "Everyone is set."
-              : `Ready. Waiting for ${host?.name ?? "the host"} to start.`
-            : view.reason}
+              : `Ready. Waiting for ${hostName(host)} to start.`
+            : missing.length === 4
+              ? "Each team needs an operator and a guesser."
+              : missing.length > 0
+              ? `Still needed: ${missing.join(", ")}`
+              : view.reason}
         </p>
         {isHost && (
           <Btn look="main" off={busy || !view.canStart} onClick={() => send({ type: "start" })}>
@@ -682,15 +784,15 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
       {edited && isHost && (
         <Modal title={edited.name} close={() => setEditing(null)}>
           <div className="choice-list">
-            {seatChoices
-              .map((choice) => {
+            {edited.role !== "display" &&
+              seatChoices.map((choice) => {
                 const current = edited.role === choice.role && edited.team === choice.team;
                 const taken =
                   (choice.role === "operator" || choice.role === "table") && takenBy(choice.role, choice.team, edited.id);
                 return (
                   <Btn
                     key={choice.label}
-                    className={choice.team ? `choice choice-${choice.team}` : "choice"}
+                    className="choice"
                     aria-pressed={current}
                     off={busy || taken}
                     onClick={() => {
@@ -698,6 +800,7 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
                       if (!current) void sit(edited.id, choice.role, choice.team);
                     }}
                   >
+                    {choice.team && <Glyph kind={choice.team} />}
                     {taken ? `${choice.label} (taken)` : choice.label}
                   </Btn>
                 );
@@ -724,17 +827,17 @@ function Lobby({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
 const seatChoices: { label: string; role: Role; team: Team | null }[] = [
   { label: "Red operator", role: "operator", team: "red" },
   { label: "Blue operator", role: "operator", team: "blue" },
-  { label: "Red player", role: "player", team: "red" },
-  { label: "Blue player", role: "player", team: "blue" },
+  { label: "Red guesser", role: "player", team: "red" },
+  { label: "Blue guesser", role: "player", team: "blue" },
   { label: "Watching", role: "spectator", team: null },
-  { label: "Shared table", role: "table", team: null },
+  { label: "Pass-around device", role: "table", team: null },
 ];
 
-const timerChoices = [0, 15, 30, 45, 60, 90, 120, 180, 300, 600];
+const timerChoices = [15, 30, 45, 60, 90, 120, 180, 300, 600];
 
 function timerLabel(seconds: number) {
-  if (seconds === 0) return "No timer";
-  if (seconds < 60) return `${seconds} seconds`;
+  if (seconds === 0) return "Off";
+  if (seconds <= 60) return `${seconds} seconds`;
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return rest ? `${minutes} min ${rest} s` : plural(minutes, "minute");
@@ -769,6 +872,8 @@ function Settings(props: {
     });
   };
   const roomFor = (next: Options) => maxTargets(next) >= 2;
+  // Turning the timer back on restores the length it had.
+  const [lastSeconds, setLastSeconds] = useState(options.seconds || defaults.seconds || 60);
 
   const steps: { key: "rows" | "cols" | "targets" | "shared" | "hazards"; label: string; min: number; max: number }[] = [
     { key: "rows", label: "Rows", min: 3, max: 6 },
@@ -781,64 +886,31 @@ function Settings(props: {
   return (
     <section className="settings" aria-labelledby="settings-title">
       <h2 id="settings-title">Game settings</h2>
-      <div className="mix" aria-hidden="true" style={{ "--cols": options.cols } as CSSProperties}>
-        {mix.flatMap(([kind, count]) =>
-          Array.from({ length: Math.max(0, count) }, (_, i) => <span key={`${kind}${i}`} className={`mix-${kind}`} />),
-        )}
-      </div>
-      <p className="mix-text">
-        {options.targets} red, {options.targets} blue
-        {options.shared > 0 && `, ${options.shared} shared`}, {neutral} neutral, {plural(options.hazards, "hazard")}
-      </p>
-      <div role="status">
-        {editable && trimmed && (
-          <p className="why">
-            Words per team dropped from {trimmed.from} to {trimmed.to} to fit the board.
-          </p>
-        )}
-      </div>
-
-      {steps.map(({ key, label, min, max }) => {
-        const value = options[key];
-        // Only limits caused by a lack of room need a reason; 3 and 6 are plain bounds.
-        // Only suggest growing the board while it can still grow (6×6 is the largest).
-        const canGrow = options.rows < 6 || options.cols < 6;
-        let why = "";
-        if (key === "targets") {
-          if (value >= max) why = "That’s the most words per team this board can fit.";
-        } else if (key === "rows" || key === "cols") {
-          if (value > min && !roomFor({ ...options, [key]: value - 1 })) why = "No room to shrink. Remove shared words or hazards first.";
-        } else if (value < max && !roomFor({ ...options, [key]: value + 1 })) {
-          why = canGrow ? "No room for more. Add rows or columns first." : "No room for more.";
-        }
-        const whyId = `why-${key}`;
-        return (
-          <div className="setting" key={key}>
-            <span>{label}</span>
-            {editable ? (
-              <Stepper
-                label={label}
-                value={value}
-                min={why && (key === "rows" || key === "cols") ? value : min}
-                max={why && (key === "shared" || key === "hazards") ? value : max}
-                off={busy}
-                why={why ? whyId : undefined}
-                set={(next) => change({ ...options, [key]: next })}
-              />
-            ) : (
-              <strong>{value}</strong>
-            )}
-            {editable && why && (
-              <p id={whyId} className="why">
-                {why}
-              </p>
-            )}
-          </div>
-        );
-      })}
       <label className="setting">
-        <span>Time for each step</span>
+        <span>
+          Timer
+          <small>When time runs out, the game moves on</small>
+        </span>
         {editable ? (
+          <input
+            type="checkbox"
+            role="switch"
+            aria-label="Timer"
+            className="switch"
+            checked={options.seconds > 0}
+            disabled={busy}
+            onChange={(event) => {
+              if (options.seconds > 0) setLastSeconds(options.seconds);
+              change({ ...options, seconds: event.target.checked ? lastSeconds : 0 });
+            }}
+          />
+        ) : (
+          <strong>{timerLabel(options.seconds)}</strong>
+        )}
+      </label>
+      {editable && options.seconds > 0 && (
+        <label className="setting">
+          <span>Time for each step</span>
           <select value={options.seconds} disabled={busy} onChange={(event) => change({ ...options, seconds: Number(event.target.value) })}>
             {[...new Set([...timerChoices, options.seconds])]
               .sort((a, b) => a - b)
@@ -848,10 +920,8 @@ function Settings(props: {
                 </option>
               ))}
           </select>
-        ) : (
-          <strong>{timerLabel(options.seconds)}</strong>
-        )}
-      </label>
+        </label>
+      )}
       <label className="setting">
         <span>
           Type clues too
@@ -861,6 +931,7 @@ function Settings(props: {
           <input
             type="checkbox"
             role="switch"
+            aria-label="Type clues too"
             className="switch"
             checked={options.typed}
             disabled={busy}
@@ -870,15 +941,80 @@ function Settings(props: {
           <strong>{options.typed ? "On" : "Off"}</strong>
         )}
       </label>
+
+      <details className="fold board-settings">
+        <summary>
+          Board
+          <small>
+            {options.rows} × {options.cols}, {plural(options.targets, "word")} per team
+          </small>
+        </summary>
+        <div className="mix" aria-hidden="true" style={{ "--cols": options.cols } as CSSProperties}>
+          {mix.flatMap(([kind, count]) =>
+            Array.from({ length: Math.max(0, count) }, (_, i) => <span key={`${kind}${i}`} className={`mix-${kind}`} />),
+          )}
+        </div>
+        <p className="mix-text">
+          {options.targets} red, {options.targets} blue
+          {options.shared > 0 && `, ${options.shared} shared`}, {neutral} neutral, {plural(options.hazards, "hazard")}
+        </p>
+        <div role="status">
+          {editable && trimmed && (
+            <p className="why">
+              Words per team dropped from {trimmed.from} to {trimmed.to} to fit the board.
+            </p>
+          )}
+        </div>
+        {steps.map(({ key, label, min, max }) => {
+          const value = options[key];
+          // Only limits caused by a lack of room need a reason; 3 and 6 are plain bounds.
+          // Only suggest growing the board while it can still grow (6×6 is the largest).
+          const canGrow = options.rows < 6 || options.cols < 6;
+          let why = "";
+          if (key === "targets") {
+            if (value >= max) why = "That’s the most words per team this board can fit.";
+          } else if (key === "rows" || key === "cols") {
+            if (value > min && !roomFor({ ...options, [key]: value - 1 })) why = "No room to shrink. Remove shared words or hazards first.";
+          } else if (value < max && !roomFor({ ...options, [key]: value + 1 })) {
+            why = canGrow ? "No room for more. Add rows or columns first." : "No room for more.";
+          }
+          const whyId = `why-${key}`;
+          return (
+            <div className="setting" key={key}>
+              <span>{label}</span>
+              {editable ? (
+                <Stepper
+                  label={label}
+                  value={value}
+                  min={why && (key === "rows" || key === "cols") ? value : min}
+                  max={why && (key === "shared" || key === "hazards") ? value : max}
+                  off={busy}
+                  why={why ? whyId : undefined}
+                  set={(next) => change({ ...options, [key]: next })}
+                />
+              ) : (
+                <strong>{value}</strong>
+              )}
+              {editable && why && (
+                <p id={whyId} className="why">
+                  {why}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </details>
     </section>
   );
 }
 
-/* ---------- game ---------- */
+/* ---------- countdowns ---------- */
 
-function Timer({ deadline, seconds }: { deadline: number; seconds: number }) {
+// Milliseconds left, or null before the first tick so server and client markup match.
+function useTimeLeft(deadline: number | null) {
   const [now, setNow] = useState(0);
   useEffect(() => {
+    if (deadline === null) return;
     const update = () => setNow(Date.now());
     const first = setTimeout(update, 0);
     const every = setInterval(update, 250);
@@ -886,11 +1022,15 @@ function Timer({ deadline, seconds }: { deadline: number; seconds: number }) {
       clearTimeout(first);
       clearInterval(every);
     };
-  }, []);
+  }, [deadline]);
+  return deadline === null || !now ? null : Math.max(0, deadline - now);
+}
 
-  if (!now) return null;
-  const left = Math.max(0, Math.ceil((deadline - now) / 1000));
-  const share = seconds > 0 ? Math.min(1, Math.max(0, (deadline - now) / (seconds * 1000))) : 0;
+function Timer({ deadline, seconds }: { deadline: number; seconds: number }) {
+  const ms = useTimeLeft(deadline);
+  if (ms === null) return null;
+  const left = Math.ceil(ms / 1000);
+  const share = seconds > 0 ? Math.min(1, ms / (seconds * 1000)) : 0;
   return (
     <div className={`timer ${left <= 10 ? "timer-low" : ""}`} role="timer" aria-label={`${plural(left, "second")} left`}>
       <span className="timer-line" aria-hidden="true">
@@ -903,48 +1043,128 @@ function Timer({ deadline, seconds }: { deadline: number; seconds: number }) {
   );
 }
 
-function TeamPanel({ team, view, mine }: { team: Team; view: View; mine: boolean }) {
+function Countdown({ deadline, label }: { deadline: number | null; label: string }) {
+  const ms = useTimeLeft(deadline);
+  const left = ms === null ? null : Math.ceil(ms / 1000);
+  return (
+    <p className="countdown" role="timer">
+      {left === null ? (
+        `${label} soon`
+      ) : left === 0 ? (
+        `${label} now`
+      ) : (
+        <>
+          {label} in <strong>{left}</strong>
+        </>
+      )}
+    </p>
+  );
+}
+
+/* ---------- introduction ---------- */
+
+function introRole(me: Seat | undefined): { title: string; text: string } {
+  if (me?.role === "display")
+    return {
+      title: "This is the room screen",
+      text: "Keep it where everyone can see. It shows the words, clues and results. Everyone plays on their phones.",
+    };
+  if (me?.role === "table")
+    return {
+      title: "Pass this device around",
+      text: "Each team enters its guesses here in turn. Hide your guesses before you hand it over.",
+    };
+  if (!me?.team || me.role === "spectator")
+    return { title: "You’re watching", text: "Follow along here, and keep any ideas to yourself." };
+  if (me.role === "operator")
+    return {
+      title: `You’re ${teamName[me.team]}’s operator`,
+      text: `Only operators see whose word is whose, so hide your screen. Give your clue, then stay silent and don’t react while ${teamName[me.team]} guesses.`,
+    };
+  return {
+    title: `You’re guessing for ${teamName[me.team]}`,
+    text: "Listen for your operator’s clue, talk it over with your team, then tap your guesses.",
+  };
+}
+
+function Intro({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
+  const me = view.seats.find((seat) => seat.id === view.me);
+  const role = introRole(me);
+  return (
+    <>
+      <main className="intro">
+        <section className={`intro-role ${me?.team ? `intro-${me.team}` : ""}`}>
+          <h1>
+            {me?.team && <Glyph kind={me.team} />}
+            {role.title}
+          </h1>
+          <p>{role.text}</p>
+        </section>
+        <section aria-labelledby="round-title">
+          <h2 id="round-title">How a round works</h2>
+          <Guide team={me?.team} options={view.options} />
+        </section>
+      </main>
+      <div className="lobby-dock">
+        <Countdown deadline={view.deadline} label="Round 1 starts" />
+        {view.me === view.host && (
+          <Btn look="main" off={busy} onClick={() => send({ type: "begin" })}>
+            Start now
+          </Btn>
+        )}
+      </div>
+    </>
+  );
+}
+
+/* ---------- game ---------- */
+
+function TeamPanel({ team, view }: { team: Team; view: View }) {
   const clue = view.clues[team];
   const score = view.score[team];
   const members = view.seats.filter((seat) => seat.team === team);
+  const ready = view.ready[team];
+  const playing = view.phase !== "clues";
   const status =
     view.phase === "clues"
-      ? view.ready[team]
-        ? "Clue locked"
+      ? ready
+        ? "Clue ready"
         : "Choosing a clue"
-      : view.phase === "picks"
-        ? view.ready[team]
-          ? "Picks locked"
-          : "Picking"
+      : view.phase === "picks" && clue
+        ? ready
+          ? "Guesses submitted"
+          : "Guessing"
         : "";
-  const showClue = clue && view.phase !== "clues";
 
   return (
     <section className={`panel panel-${team}`} aria-label={`${teamName[team]} team`}>
       <div className="panel-top">
         <h2>
-          {teamName[team]}
-          {mine && <span className="panel-you">Your team</span>}
+          <Glyph kind={team} /> {teamName[team]}
         </h2>
         <p className="score" aria-label={`${score} of ${view.options.targets} points`}>
           {score}
           <small>/{view.options.targets}</small>
         </p>
       </div>
-      <div className="stitches" aria-hidden="true">
+      <div className="pips" aria-hidden="true">
         {Array.from({ length: view.options.targets }, (_, i) => (
-          <span key={i} className={i < score ? "stitch stitch-done" : "stitch"} />
+          <span key={i} className={i < score ? "pip pip-done" : "pip"} />
         ))}
       </div>
-      {showClue && (
+      {playing && (
         <p className="clue">
-          <strong>{clue.text || "Said aloud"}</strong>
-          <span className="clue-count" aria-label={`for ${plural(clue.count, "word")}`}>
-            {clue.count}
-          </span>
+          {clue ? (
+            <>
+              <strong>{clue.text || "Clue"}</strong>
+              <span className="clue-count">{plural(clue.count, "word")}</span>
+            </>
+          ) : (
+            "No clue this round"
+          )}
         </p>
       )}
-      {status && <p className={`panel-status ${view.ready[team] ? "panel-ready" : ""}`}>{status}</p>}
+      {status && <p className={`panel-status ${ready ? "panel-ready" : ""}`}>{status}</p>}
       <ul className="panel-people">
         {members.map((seat) => (
           <li key={seat.id}>
@@ -959,9 +1179,12 @@ function TeamPanel({ team, view, mine }: { team: Team; view: View; mine: boolean
 
 function ClueForm({ view, send, busy, team }: Pick<Controls, "view" | "send" | "busy"> & { team: Team }) {
   const max = view.board.filter((tile) => !tile.claimed && (tile.kind === team || tile.kind === "shared")).length;
-  const [count, setCount] = useState(Math.min(2, max));
-  const [text, setText] = useState("");
+  // After an edit, the server returns the clue as it was submitted.
+  const before = view.clues[team];
+  const [count, setCount] = useState(Math.min(before?.count ?? 2, max));
+  const [text, setText] = useState(before?.text ?? "");
   const needsText = view.options.typed && !text.trim();
+  const rival = teamName[other(team)];
 
   return (
     <form
@@ -983,18 +1206,24 @@ function ClueForm({ view, send, busy, team }: Pick<Controls, "view" | "send" | "
           />
         </label>
       )}
-      <div className="clue-number">
-        <span>Words it links</span>
-        <Stepper label="Words it links" value={count} min={1} max={max} why={count >= max ? "clue-why" : undefined} set={setCount} />
+      <p className="clue-ask">
+        How many {teamName[team]} words fit your clue?
         {count >= max && (
-          <p id="clue-why" className="why">
-            Only {plural(max, "word")} left.
-          </p>
+          <span id="clue-why" className="clue-max">
+            {" "}
+            Only {max} left.
+          </span>
         )}
-      </div>
+      </p>
+      <Stepper label="Words that fit your clue" value={count} min={1} max={max} why={count >= max ? "clue-why" : undefined} set={setCount} />
       <Btn type="submit" look="main" off={busy || needsText}>
-        Lock clue
+        Submit clue
       </Btn>
+      <p className="after">
+        {view.ready[other(team)]
+          ? `${rival} is ready, so guessing starts as soon as you submit.`
+          : `You can edit it until ${rival} submits. Then guessing starts.`}
+      </p>
     </form>
   );
 }
@@ -1003,7 +1232,7 @@ function PickList({ view, team }: { view: View; team: Team }) {
   const picks = view.picks[team];
   if (picks.length === 0) return null;
   return (
-    <ol className={`pick-list pick-list-${team}`} aria-label={`${teamName[team]} picks in order`}>
+    <ol className={`pick-list pick-list-${team}`} aria-label={`${teamName[team]} guesses in order`}>
       {picks.map((index, place) => {
         const by = view.seats.find((seat) => seat.id === view.nominations[team][place]);
         return (
@@ -1020,23 +1249,71 @@ function PickList({ view, team }: { view: View; team: Team }) {
   );
 }
 
-function headline(view: View, me: Seat | undefined, side: Team | null) {
+// What this person should do right now, and why.
+function directions(view: View, me: Seat | undefined, side: Team | null): { title: string; text?: string } {
+  const { phase, options, ready, clues } = view;
   const team = me?.team ?? null;
-  if (view.phase === "clues") {
-    if (me?.role !== "operator" || !team) return "The operators are choosing clues";
-    return view.ready[team]
-      ? `Clue locked. Waiting for ${teamName[other(team)]}.`
-      : `Link several ${teamName[team]} words`;
+  const own = team ? teamName[team] : "";
+  const rival = team ? teamName[other(team)] : "";
+
+  if (phase === "clues") {
+    if (team && me?.role === "operator")
+      return ready[team]
+        ? { title: `Waiting for ${rival}’s operator`, text: "Your clue is submitted. Don’t say it yet." }
+        : {
+            title: `Think of a clue for ${own}’s words`,
+            text: "Don’t say it yet. You’ll say it aloud when both operators are ready.",
+          };
+    if (team)
+      return {
+        title: ready[team] ? `${own}’s clue is ready. Waiting for ${rival}.` : `${own}’s operator is choosing a clue`,
+        text: "You guess next. Look for words that go together.",
+      };
+    return { title: "The operators are choosing clues", text: "They’ll say them aloud when both are ready." };
   }
-  if (view.phase === "picks") {
-    if (me?.role === "table") return side ? `${teamName[side]}, tap your words in order` : "Take turns entering your picks";
-    if (!team) return "Both teams are picking";
-    if (view.ready[team]) return `Picks locked. Waiting for ${teamName[other(team)]}.`;
-    return me?.role === "operator" ? "Say your clue aloud, then keep a straight face" : "Tap your surest words first";
+
+  if (phase === "picks") {
+    if (me?.role === "table")
+      return side
+        ? {
+            title: `${teamName[side]}, pick up to ${plural(clues[side]?.count ?? 0, "word")}`,
+            text: "Surest word first. Tap again to undo.",
+          }
+        : { title: "Take turns entering guesses", text: "Pass this device to a team, then tap its button." };
+    if (!team)
+      return { title: "Both teams are guessing", text: "Listen for the clues. The results open when both teams submit." };
+    const clue = clues[team];
+    if (!clue) return { title: `${own} has no clue this round`, text: `Time ran out. Wait while ${rival} guesses.` };
+    if (me?.role === "operator")
+      return ready[team]
+        ? { title: `${own} has submitted`, text: "Stay silent until the results open." }
+        : {
+            title: clue.text ? `Say it aloud now: “${clue.text}, ${clue.count}”` : `Say your clue aloud now, then “${clue.count}”`,
+            text: "Then stay silent. No hints and no reactions until the results open.",
+          };
+    return ready[team]
+      ? { title: `Waiting for ${rival} to submit`, text: "The results open as soon as they do. You can edit until then." }
+      : {
+          title: `Pick up to ${plural(clue.count, "word")} for ${own}`,
+          text: "Talk it over. Surest word first. Tap again to undo.",
+        };
   }
-  if (view.phase === "reveal") return `Round ${view.round} results`;
-  if (view.winner === "draw") return "It’s a draw";
-  return view.winner ? `${teamName[view.winner]} wins` : "Game over";
+
+  if (phase === "reveal") return { title: `Round ${view.round} results` };
+  return {
+    title: view.winner === "draw" ? "It’s a draw" : view.winner ? `${teamName[view.winner]} wins` : "Game over",
+    text: `First to ${options.targets} points.`,
+  };
+}
+
+function Result({ line }: { line: string }) {
+  const [round, points, ...notes] = line.split(" · ");
+  return (
+    <p className="latest">
+      <span className="sr">{round} result: </span>
+      <strong>{points}</strong> {notes.map((note) => `${note}.`).join(" ")}
+    </p>
+  );
 }
 
 function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
@@ -1046,46 +1323,58 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
   const team = me?.team ?? null;
   const { phase, options } = view;
 
-  // On a shared table, a side's picks stay covered until that side opens them.
+  // On a passed device, a team's guesses stay covered until that team opens them.
   const turn = `${view.id}-${view.round}-${phase}`;
   const [opened, setOpened] = useState<{ turn: string; team: Team } | null>(null);
   const [passing, setPassing] = useState<string | null>(null);
   const side = me?.role === "table" && opened?.turn === turn && !view.ready[opened.team] ? opened.team : null;
 
   const showAll = phase === "reveal" || phase === "over";
-  const watching: Team | null = phase !== "picks" ? null : me?.role === "table" ? side : team;
+  // Operators never see guesses before the reveal, so they can't react to them.
+  const watching: Team | null =
+    phase !== "picks" ? null : me?.role === "table" ? side : me?.role === "player" ? team : null;
   const picks: Record<Team, number[]> = {
     red: showAll || watching === "red" ? view.picks.red : [],
     blue: showAll || watching === "blue" ? view.picks.blue : [],
   };
-  const picker: Team | null =
-    phase === "picks" && (me?.role === "player" || me?.role === "table") && watching && !view.ready[watching]
-      ? watching
-      : null;
+  const picker: Team | null = watching && !view.ready[watching] ? watching : null;
 
   const limit = watching ? (view.clues[watching]?.count ?? 0) : 0;
   const chosen = watching ? view.picks[watching].length : 0;
 
-  const lock = (which: Team) => {
+  // Once both sides are in, the phase moves on. A side whose clue timed out has nothing to edit.
+  const canEdit = (which: Team) => view.ready[which] && !view.ready[other(which)] && Boolean(view.clues[which]);
+  const edit = (which: Team) => void send({ type: "edit", team: which });
+
+  const submit = (which: Team) => {
     if (view.picks[which].length === 0) setPassing(turn);
     else void send({ type: "lock", team: which });
   };
 
+  const { title, text } = directions(view, me, side);
   const winnerClass = phase === "over" && view.winner ? `headline-${view.winner}` : "";
+  const ownClue = team && phase === "clues" && me?.role === "operator" ? view.clues[team] : null;
 
   return (
-    <main className={`game game-${phase}`}>
+    <main className={`game game-${phase} ${options.rows > 4 ? "game-tall" : ""}`}>
       {teams.map((each) => (
-        <TeamPanel key={each} team={each} view={view} mine={team === each} />
+        <TeamPanel key={each} team={each} view={view} />
       ))}
 
       <div className="status">
-        <h1 className={`headline ${winnerClass}`} aria-live="polite">
-          {headline(view, me, side)}
-        </h1>
+        {me && (
+          <p className={`role ${team ? `role-${team}` : ""}`}>
+            {team && <Glyph kind={team} />}
+            {team ? `You’re ${me.role === "operator" ? `${teamName[team]}’s operator` : `guessing for ${teamName[team]}`}` : roleLabel(me)}
+          </p>
+        )}
         {view.deadline !== null && (phase === "clues" || phase === "picks") && (
           <Timer deadline={view.deadline} seconds={options.seconds} />
         )}
+        <div className="directions" aria-live="polite">
+          <h1 className={`headline ${winnerClass}`}>{title}</h1>
+          {text && <p>{text}</p>}
+        </div>
       </div>
 
       <div className="board-wrap">
@@ -1105,6 +1394,16 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
         {phase === "clues" && me?.role === "operator" && team && (
           <>
             {!view.ready[team] && <ClueForm key={turn} view={view} send={send} busy={busy} team={team} />}
+            {canEdit(team) && ownClue && (
+              <>
+                <p className="submitted">
+                  Your clue: <strong>{ownClue.text ? `${ownClue.text}, ${ownClue.count}` : plural(ownClue.count, "word")}</strong>
+                </p>
+                <Btn off={busy} onClick={() => edit(team)}>
+                  Edit clue
+                </Btn>
+              </>
+            )}
             <ul className="legend" aria-label="Board key">
               {(["red", "blue", "neutral", "hazard", "shared"] as Kind[])
                 .filter((kind) => (kind === "shared" ? options.shared > 0 : kind === "hazard" ? options.hazards > 0 : true))
@@ -1117,29 +1416,34 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
           </>
         )}
 
-        {phase === "clues" && me?.role !== "operator" && (
-          <p className="dock-note">Get a head start. Look for words that go together.</p>
-        )}
-
-        {phase === "picks" && watching && <PickList view={view} team={watching} />}
+        {watching && <PickList view={view} team={watching} />}
 
         {picker && (
-          <p className="pick-help">
-            <strong role="status">
-              {chosen} of {limit} picked.
-            </strong>{" "}
-            {chosen >= limit ? "Tap a pick to undo it." : "You can stop early."}
-            {options.hazards > 0 && " One hazard cancels the whole list."}
-          </p>
+          <>
+            <div className="row row-fill">
+              {me?.role === "table" && <Btn onClick={() => setOpened(null)}>Hide guesses</Btn>}
+              <Btn look="main" off={busy} onClick={() => submit(picker)}>
+                {busy ? "Saving…" : chosen ? `Submit ${chosen} ${chosen === 1 ? "guess" : "guesses"}` : "Submit no guesses"}
+              </Btn>
+            </div>
+            <p className="after">
+              <span role="status">
+                {chosen} of {limit} picked.
+              </span>{" "}
+              {view.ready[other(picker)]
+                ? "The results open as soon as you submit."
+                : `You can edit until ${teamName[other(picker)]} submits. Then the results open.`}
+            </p>
+          </>
         )}
 
-        {picker && (
-          <div className="row row-fill">
-            {me?.role === "table" && <Btn onClick={() => setOpened(null)}>Hide picks</Btn>}
-            <Btn look="main" off={busy} onClick={() => lock(picker)}>
-              {busy ? "Saving…" : view.picks[picker].length ? `Lock ${plural(view.picks[picker].length, "pick")}` : "Lock without picking"}
+        {watching && me?.role === "player" && canEdit(watching) && (
+          <>
+            {chosen === 0 && <p className="submitted">You submitted no guesses.</p>}
+            <Btn off={busy} onClick={() => edit(watching)}>
+              Edit guesses
             </Btn>
-          </div>
+          </>
         )}
 
         {phase === "picks" && me?.role === "table" && !side && (
@@ -1148,31 +1452,34 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               <Btn
                 key={each}
                 className={`btn-${each}`}
-                off={view.ready[each]}
-                onClick={() => setOpened({ turn, team: each })}
+                off={view.ready[each] && (busy || !canEdit(each))}
+                onClick={() => {
+                  setOpened({ turn, team: each });
+                  if (view.ready[each]) edit(each);
+                }}
               >
-                {view.ready[each] ? `${teamName[each]} is locked` : `Enter ${teamName[each]}’s picks`}
+                {!view.clues[each]
+                  ? `${teamName[each]} has no clue`
+                  : view.ready[each]
+                    ? `Edit ${teamName[each]}’s guesses`
+                    : `Enter ${teamName[each]}’s guesses`}
               </Btn>
             ))}
           </div>
         )}
 
-        {showAll && view.log.length > 0 && (
-          <ul className="latest">
-            {view.log.slice(0, 2).map((line, i) => (
-              <li key={`${view.log.length - i}`}>{line}</li>
-            ))}
-          </ul>
-        )}
+        {showAll && view.log.length > 0 && <Result line={view.log[0]} />}
 
-        {phase === "reveal" &&
-          (isHost ? (
-            <Btn look="main" off={busy} onClick={() => send({ type: "next" })}>
-              Next round
-            </Btn>
-          ) : (
-            <p className="dock-note">Waiting for {host?.name ?? "the host"} to start the next round.</p>
-          ))}
+        {phase === "reveal" && (
+          <div className="next">
+            <Countdown deadline={view.deadline} label="Next round" />
+            {isHost && (
+              <Btn look="main" off={busy} onClick={() => send({ type: "next" })}>
+                Next round
+              </Btn>
+            )}
+          </div>
+        )}
 
         {phase === "over" &&
           (isHost ? (
@@ -1185,15 +1492,15 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
               </Btn>
             </div>
           ) : (
-            <p className="dock-note">Waiting for {host?.name ?? "the host"} to start another game.</p>
+            <p className="dock-note">Waiting for {hostName(host)} to start another game.</p>
           ))}
       </div>
 
       {passing === turn && picker && view.picks[picker].length === 0 && (
-        <Modal title="Lock without picking?" close={() => setPassing(null)}>
-          <p>{teamName[picker]} won’t guess any words this round.</p>
+        <Modal title="Submit no guesses?" close={() => setPassing(null)}>
+          <p>{teamName[picker]} can’t score from its own guesses this round.</p>
           <div className="row row-fill">
-            <Btn onClick={() => setPassing(null)}>Keep picking</Btn>
+            <Btn onClick={() => setPassing(null)}>Keep guessing</Btn>
             <Btn
               look="main"
               off={busy}
@@ -1202,7 +1509,7 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
                 void send({ type: "lock", team: picker });
               }}
             >
-              Lock anyway
+              Submit none
             </Btn>
           </div>
         </Modal>
@@ -1213,17 +1520,11 @@ function Game({ view, send, busy }: Pick<Controls, "view" | "send" | "busy">) {
 
 /* ---------- room ---------- */
 
-function roleLabel(seat: Seat) {
-  if (seat.role === "table") return "Shared table";
-  if (!seat.team || seat.role === "spectator") return "Watching";
-  return `${teamName[seat.team]} ${seat.role}`;
-}
-
 function ReplaceSeat({ view, send, busy, done }: Pick<Controls, "view" | "send" | "busy"> & { done: () => void }) {
   const [outId, setOutId] = useState("");
   const [inId, setInId] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const leaving = view.seats.filter((seat) => seat.role !== "spectator" && seat.id !== view.host);
+  const leaving = view.seats.filter((seat) => seat.role !== "spectator" && seat.role !== "display" && seat.id !== view.host);
   const watching = view.seats.filter((seat) => seat.role === "spectator");
   // Fall back to the first valid person so a choice that left the room can never be sent.
   const outgoing = leaving.find((seat) => seat.id === outId) ?? leaving[0];
@@ -1231,7 +1532,7 @@ function ReplaceSeat({ view, send, busy, done }: Pick<Controls, "view" | "send" 
   const ready = Boolean(outgoing && incoming);
 
   return (
-    <details className="history replace">
+    <details className="fold replace">
       <summary>Replace a missing player</summary>
       <p>Have their replacement join as a watcher first.</p>
       {!ready ? (
@@ -1308,7 +1609,7 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
   }
 
   return (
-    <div className={`room ${inLobby ? "room-lobby" : "room-game"}`}>
+    <div className={`room ${inLobby || view.phase === "intro" ? `room-lobby ${inLobby ? "" : "room-intro"}` : "room-game"}`}>
       <header className="bar">
         <button type="button" className="bar-home" onClick={exit} aria-label="Paircast home. Your seat is kept.">
           <Mark />
@@ -1341,20 +1642,17 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
         {connected ? null : "Reconnecting…"}
       </p>
 
-      {view.canTakeHost && (
-        <div className="takeover" role="status">
-          <p>The host has disconnected.</p>
-          <Btn off={busy} onClick={() => send({ type: "takeHost" })}>
-            Become host
-          </Btn>
-        </div>
+      {inLobby ? (
+        <Lobby view={view} send={send} busy={busy} />
+      ) : view.phase === "intro" ? (
+        <Intro view={view} send={send} busy={busy} />
+      ) : (
+        <Game view={view} send={send} busy={busy} />
       )}
-
-      {inLobby ? <Lobby view={view} send={send} busy={busy} /> : <Game view={view} send={send} busy={busy} />}
 
       {panel === "rules" && (
         <Modal key="rules" title="How to play" close={close}>
-          <Rules />
+          <Guide full team={view.seats.find((seat) => seat.id === view.me)?.team} options={view.options} />
         </Modal>
       )}
 
@@ -1375,15 +1673,15 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
               </li>
             ))}
           </ul>
-          {isHost && ["clues", "picks", "reveal"].includes(view.phase) && (
+          {isHost && ["intro", "clues", "picks", "reveal"].includes(view.phase) && (
             <ReplaceSeat view={view} send={send} busy={busy} done={close} />
           )}
           {!inLobby && view.log.length > 0 && (
-            <details className="history">
+            <details className="fold history">
               <summary>Game history</summary>
               <ol reversed>
                 {view.log.map((line, i) => (
-                  <li key={view.log.length - i}>{line}</li>
+                  <li key={view.log.length - i}>{line.replaceAll(" · ", ". ")}</li>
                 ))}
               </ol>
             </details>
@@ -1399,6 +1697,17 @@ export function Room({ view, send, busy, connected, exit }: Controls) {
                 }}
               >
                 Return everyone to the lobby
+              </Btn>
+            )}
+            {view.canTakeHost && (
+              <Btn
+                off={busy}
+                onClick={() => {
+                  close();
+                  void send({ type: "takeHost" });
+                }}
+              >
+                Become host
               </Btn>
             )}
             <Btn onClick={exit}>Go home and keep my seat</Btn>

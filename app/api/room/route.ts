@@ -13,6 +13,7 @@ type Row = {
   updated_at: string;
 };
 type Input = {
+  display?: boolean;
   code?: string;
   name?: string;
   token: string;
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
         me = seatId(token, id);
       let game: Game;
       try {
-        game = create(me, name);
+        game = create(me, name, body.display === true);
       } catch (e) {
         return fail((e as Error).message);
       }
@@ -135,6 +136,9 @@ export async function POST(req: Request) {
       const expired = game.deadline !== null && game.deadline <= now;
       const host = game.host;
       const phase = game.phase;
+      // A host tap and the automatic countdown can advance the same screen.
+      const advancing =
+        me === host && (action?.type === "begin" || action?.type === "next");
       const stale = () =>
         respond(row, me, "Things changed. Check the board and try again.");
       let message: string | undefined;
@@ -146,17 +150,20 @@ export async function POST(req: Request) {
         } catch (e) {
           return fail((e as Error).message);
         }
-      } else if (expired) {
+      } else if (
+        expired &&
+        !["takeHost", "lobby", "replace"].includes(action?.type ?? "")
+      ) {
+        // Room management remains available across a deadline. Only a move
+        // for the previous phase must be dropped as the clock runs out.
         act(game, me, { type: "tick" }, now);
-        if (action && action.type !== "tick")
+        if (action && action.type !== "tick" && !advancing)
           message = "Time’s up. The round has moved on.";
       } else if (action && action.type !== "tick") {
-        if (
-          typeof version !== "number" ||
-          version < phaseStart ||
-          version > row.version
-        )
+        if (typeof version !== "number" || version > row.version)
           return stale();
+        if (version < phaseStart)
+          return advancing && phase === "clues" ? respond(row, me) : stale();
         if (action.type === "takeHost" && now - hostSeen < lease)
           return fail("The host is still connected.");
         if (action.type === "pick" || action.type === "lock") {

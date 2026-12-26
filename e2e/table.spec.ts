@@ -10,6 +10,7 @@ test("the host can replace a shared device while guesses are pending", async ({
   await host.getByLabel("Your nickname").fill("Host");
   await button(host, "Create a room").click();
   await expect(host.getByText("Pick your side")).toBeVisible();
+  await button(host, /Be Red.s operator/).click();
   async function join(name: string) {
     const p = await browser.newPage();
     await p.goto(host.url());
@@ -23,7 +24,8 @@ test("the host can replace a shared device while guesses are pending", async ({
   const desk = await join("Desk");
   await desk.setViewportSize({ width: 320, height: 568 });
   await button(host, /Change Desk.s seat/).click();
-  await button(host, "Shared table").click();
+  await button(host, "Pass-around device").click();
+  await host.locator(".board-settings summary").click();
   for (const label of ["Rows", "Columns"]) {
     const group = host.getByRole("group", { name: label, exact: true });
     for (const value of ["5", "6"]) {
@@ -32,8 +34,9 @@ test("the host can replace a shared device while guesses are pending", async ({
     }
   }
   await button(host, "Start game").click();
-  await Promise.all([host, blue].map((p) => button(p, "Lock clue").click()));
-  await button(desk, /Enter Red.s picks/).click();
+  await button(host, "Start now").click();
+  await Promise.all([host, blue].map((p) => button(p, "Submit clue").click()));
+  await button(desk, /Enter Red.s guesses/).click();
   const tile = desk.locator("button.tile").first();
   const word = await tile.locator(".word").innerText();
   await desk.context().setOffline(true);
@@ -42,7 +45,7 @@ test("the host can replace a shared device while guesses are pending", async ({
   await expect(desk.locator(".badge-red")).toHaveCount(0);
   await desk.context().setOffline(false);
   await tile.click();
-  await expect(button(desk, "Lock 1 pick")).toBeEnabled();
+  await expect(button(desk, "Submit 1 guess")).toBeEnabled();
   await desk.evaluate(() => window.scrollTo(0, 0));
   const bottom = await desk.locator(".tile").last().boundingBox();
   const controls = await desk.locator(".dock").boundingBox();
@@ -56,11 +59,11 @@ test("the host can replace a shared device while guesses are pending", async ({
   await host.getByText("Replace a missing player").click();
   await host
     .getByRole("combobox", { name: "Missing player" })
-    .selectOption({ label: "Desk, Shared table" });
+    .selectOption({ label: "Desk, Pass-around device" });
   await button(host, /^Replace/).click();
   await button(host, "Seat Backup for Desk").click();
-  await button(backup, /Enter Red.s picks/).click();
-  await expect(button(backup, "Lock 1 pick")).toBeEnabled();
+  await button(backup, /Enter Red.s guesses/).click();
+  await expect(button(backup, "Submit 1 guess")).toBeEnabled();
   await expect(backup.locator(".tile-by-red .word")).toHaveText(word);
   await expect(backup.locator(".tile-plain")).toHaveCount(36);
   await Promise.all([blue, backup].map((p) => p.context().close()));
@@ -87,10 +90,12 @@ test("shared table, private typed clues, invite links and timed pass", async ({
   const link = table.url();
   await expect(table.locator("body")).toHaveAttribute("data-invite", link);
   await expect(table.locator(".invite-qr svg")).toBeVisible();
-  await button(table, /Make this the shared table/).click();
+  await table.getByText("Not enough phones?").click();
+  await button(table, "Pass this device around").click();
   await expect(button(table, /Be Red.s operator/i)).toBeVisible();
-  await table.getByRole("switch").click();
-  await expect(table.getByRole("switch")).toBeChecked();
+  const typed = table.getByRole("switch", { name: "Type clues too" });
+  await typed.click();
+  await expect(typed).toBeChecked();
   await table.getByRole("combobox").selectOption("15");
   await expect(table.getByRole("combobox")).toHaveValue("15");
   async function operator(team: string) {
@@ -104,24 +109,33 @@ test("shared table, private typed clues, invite links and timed pass", async ({
   const red = await operator("Red");
   const blue = await operator("Blue");
   await button(table, "Start game").click();
+  await button(table, "Start now").click();
   await expect(table.locator(".tile-plain")).toHaveCount(16);
-  await red.getByLabel("Your clue").fill("Midnight");
-  await button(red, "Lock clue").click();
-  await expect(button(red, "Lock clue")).toHaveCount(0);
+  await red.getByLabel("Your clue", { exact: true }).fill("Midnight");
+  await button(red, "Words that fit your clue: increase").click();
+  await button(red, "Submit clue").click();
+  await button(red, "Edit clue").click();
+  await expect(red.getByLabel("Your clue", { exact: true })).toHaveValue(
+    "Midnight",
+  );
+  await expect(red.locator(".clue-form output")).toHaveText("3");
+  await button(red, "Words that fit your clue: decrease").click();
+  await button(red, "Submit clue").click();
+  await expect(button(red, "Edit clue")).toBeVisible();
   await expect(table.getByText("Midnight")).toHaveCount(0);
   await expect(blue.getByText("Midnight")).toHaveCount(0);
-  await blue.getByLabel("Your clue").fill("Beach");
-  await button(blue, "Lock clue").click();
+  await blue.getByLabel("Your clue", { exact: true }).fill("Beach");
+  await button(blue, "Submit clue").click();
   await expect(table.getByText("Midnight")).toBeVisible();
-  await button(table, /Enter Red.s picks/).click();
+  await button(table, /Enter Red.s guesses/).click();
   await table.locator("button.tile").first().click();
-  await expect(button(table, "Lock 1 pick")).toBeEnabled();
-  await button(table, "Hide picks").click();
-  await button(table, /Enter Blue.s picks/).click();
+  await expect(button(table, "Submit 1 guess")).toBeEnabled();
+  await button(table, "Hide guesses").click();
+  await button(table, /Enter Blue.s guesses/).click();
   await expect(table.locator(".badge-red")).toHaveCount(0);
   await expect(button(table, "Next round")).toBeEnabled({ timeout: 20000 });
   await button(table, "Next round").click();
-  await expect(button(blue, "Lock clue")).toBeVisible();
+  await expect(button(blue, "Submit clue")).toBeVisible();
   await expect(button(table, "Next round")).toBeEnabled({ timeout: 20000 });
   await expect(
     table.getByText(/Round 2 .*red passed.*blue passed/i),

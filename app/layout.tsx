@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/geist";
-import "@fontsource-variable/fraunces";
 import "./globals.css";
 
 const description =
@@ -20,14 +19,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#d6c9f5",
+  themeColor: "#e9ebef",
 };
 
 const rootVars = {
   "--font-sans":
     "'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif",
-  "--font-display":
-    "'Fraunces Variable', ui-serif, Georgia, 'Times New Roman', serif",
   "--safe-top": "env(safe-area-inset-top, 0px)",
   "--safe-right": "env(safe-area-inset-right, 0px)",
   "--safe-bottom": "env(safe-area-inset-bottom, 0px)",

@@ -29,13 +29,14 @@ test("four friends play a full game, restore a seat and rematch", async ({
     }
   }
   await sit(host, "Alex");
+  await button(host, /Be Red.s operator/i).click();
   const link = host.url();
   expect(link).toMatch(/\/\?room=[A-Z2-9]{5}$/);
   await snapshot(host, "lobby");
   for (const [name, role] of [
     ["Bea", /Be Blue.s operator/i],
-    ["Cal", /Play for Red/i],
-    ["Dee", /Play for Blue/i],
+    ["Cal", /Guess for Red/i],
+    ["Dee", /Guess for Blue/i],
   ] as const) {
     const p = await browser.newPage();
     phones.push(p);
@@ -44,7 +45,19 @@ test("four friends play a full game, restore a seat and rematch", async ({
   const [, blue, redPlayer, bluePlayer] = phones;
   await expect(button(host, "Start game")).toBeEnabled();
   await button(host, "Start game").click();
-  await expect(button(blue, "Lock clue")).toBeVisible();
+  for (const p of phones) {
+    await expect(p.getByText("How a round works")).toBeVisible();
+    await expect(p.locator(".example .word")).toHaveText([
+      "Moon",
+      "Toast",
+      "Owl",
+      "Piano",
+    ]);
+  }
+  await snapshot(redPlayer, "instructions");
+  await button(host, "Start now").click();
+  await expect(button(blue, "Submit clue")).toBeVisible();
+  await expect(host.locator(".tile-red")).toHaveCount(5);
   const words = await host.locator(".tile-red .word").allTextContents();
   expect(words).toHaveLength(5);
   await snapshot(host, "operator");
@@ -66,8 +79,10 @@ test("four friends play a full game, restore a seat and rematch", async ({
     await route.continue();
   });
   for (let round = 0; round < 3; round++) {
-    await Promise.all([host, blue].map((p) => button(p, "Lock clue").click()));
-    await expect(button(redPlayer, "Lock without picking")).toBeVisible();
+    await Promise.all(
+      [host, blue].map((p) => button(p, "Submit clue").click()),
+    );
+    await expect(button(redPlayer, "Submit no guesses")).toBeVisible();
     const picks = words.slice(2 * round, 2 * round + 2);
     for (const word of picks) {
       await redPlayer
@@ -82,7 +97,7 @@ test("four friends play a full game, restore a seat and rematch", async ({
       } finally {
         release();
       }
-      await expect(button(redPlayer, "Lock 2 picks")).toBeEnabled();
+      await expect(button(redPlayer, "Submit 2 guesses")).toBeEnabled();
       await redPlayer.reload();
       await expect(redPlayer.locator(".pick-list-red li")).toHaveText(
         picks.map((word) => new RegExp(word)),
@@ -90,19 +105,34 @@ test("four friends play a full game, restore a seat and rematch", async ({
     }
     if (!round) await snapshot(redPlayer, "picks");
     await expect(bluePlayer.locator(".badge-red")).toHaveCount(0);
-    await button(redPlayer, /Lock \d pick/).click();
-    await button(bluePlayer, "Lock without picking").click();
-    await button(bluePlayer, "Lock anyway").click();
+    await button(redPlayer, /Submit \d guess/).click();
+    await expect(button(redPlayer, "Edit guesses")).toBeVisible();
+    if (!round) {
+      await expect(host.getByText("Red has submitted")).toBeVisible();
+      await expect(host.locator(".badge-red")).toHaveCount(0);
+      await button(redPlayer, "Edit guesses").click();
+      await button(redPlayer, "Submit 2 guesses").click();
+      await expect(button(redPlayer, "Edit guesses")).toBeVisible();
+    }
+    await button(bluePlayer, "Submit no guesses").click();
+    await button(bluePlayer, "Submit none").click();
     if (round < 2) {
       await expect(button(host, "Next round")).toBeVisible();
-      await button(host, "Next round").click();
+      if (round === 0) {
+        await snapshot(host, "results");
+        await expect(button(blue, "Submit clue")).toBeVisible({
+          timeout: 15500,
+        });
+      } else await button(host, "Next round").click();
     }
   }
   for (const p of phones)
     await expect(p.getByRole("heading", { name: /Red wins/i })).toBeVisible();
   await snapshot(host, "winner");
   await button(host, "Play again").click();
-  await expect(button(blue, "Lock clue")).toBeVisible();
+  await button(host, "Start now").click();
+  await expect(button(blue, "Submit clue")).toBeVisible();
+  await expect(host.locator(".tile")).toHaveCount(16);
   expect(
     (await host.locator(".tile .word").allTextContents()).filter((w) =>
       words.includes(w),

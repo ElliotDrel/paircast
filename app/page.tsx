@@ -8,7 +8,7 @@ import {
   tokenFor,
   freshToken,
   unlockAudio,
-  revealFeedback,
+  phaseFeedback,
 } from "../lib/client";
 import { Home, Room } from "./Interface";
 import { Status } from "./Status";
@@ -74,15 +74,18 @@ export default function Page() {
         prev.canTakeHost === next.canTakeHost
       )
         return;
-      if (prev.phase !== next.phase && ["reveal", "over"].includes(next.phase))
-        revealFeedback();
+      if (
+        prev.phase !== next.phase &&
+        ["intro", "reveal", "over"].includes(next.phase)
+      )
+        phaseFeedback(next.phase === "intro");
     }
     current.current = next;
     setRoom(next);
     setCode(next.code);
   }, []);
 
-  const enter = async (name: string, invite?: string) => {
+  const enter = async (name: string, invite?: string, display = false) => {
     if (sending.current) return false;
     unlockAudio();
     sending.current = true;
@@ -96,7 +99,14 @@ export default function Page() {
         token: tokenFor(target) || freshToken(),
       };
     const token = (target && joining.current?.token) || freshToken();
-    const result = await request(token, target, name.trim());
+    const result = await request(
+      token,
+      target,
+      name.trim(),
+      undefined,
+      undefined,
+      display,
+    );
     sending.current = false;
     setBusy(false);
     if (!result.room) {
@@ -228,7 +238,13 @@ export default function Page() {
       fetching = false,
       again = false;
     async function refresh() {
-      if (!active || document.hidden) return;
+      // A host often opens a group chat or leaves the public screen in
+      // another tab. Keep its lease alive while the browser allows timers.
+      if (
+        !active ||
+        (document.hidden && current.current?.me !== current.current?.host)
+      )
+        return;
       if (fetching) {
         again = true;
         return;

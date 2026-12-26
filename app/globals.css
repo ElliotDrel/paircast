@@ -1,27 +1,20 @@
 /*
-  Paircast: two cords, one cloth.
-  Lilac is what red and blue make together. Red and blue belong to the teams
-  only; marigold marks the one main action on each screen.
+  Paircast: white words on a quiet table.
+  Red (always a circle) and blue (always a square) belong to the teams.
+  Everything else is black, white or gray, and black marks the main action.
 */
 :root {
   color-scheme: light;
-  --lilac: #d6c9f5;
-  --lilac-deep: #bfaeea;
-  --lilac-pale: #ebe4fb;
-  --ink: #21123f;
-  --ink-soft: #51407a;
-  --paper: #fdfcff;
+  --ground: #e9ebef;
+  --line: #cbcfd7;
+  --white: #fff;
+  --ink: #000;
+  --ink-soft: #4b4f58;
   --red: #d4213d;
-  --red-mid: #f0737c;
-  --red-pale: #ffc2c0;
+  --red-pale: #f3cdd2;
   --blue: #1f49d6;
-  --blue-mid: #7f9cf8;
-  --blue-pale: #bccbff;
-  --stone: #e4dfd3;
-  --stone-mid: #c9c1b2;
-  --marigold: #ffc53a;
+  --blue-pale: #cbd5f6;
   --sans: var(--font-sans), system-ui, sans-serif;
-  --display: var(--font-display), Georgia, serif;
 }
 
 *,
@@ -38,7 +31,7 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--lilac);
+  background: var(--ground);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 1rem;
@@ -52,6 +45,8 @@ h3,
 p,
 ul,
 ol,
+dl,
+dd,
 figure {
   margin: 0;
 }
@@ -64,11 +59,14 @@ ol {
 
 h1,
 h2 {
-  font-family: var(--display);
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.25rem;
 }
 
 button,
@@ -87,7 +85,6 @@ button {
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .sr {
@@ -105,31 +102,36 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-height: 44px;
   padding: 0.5rem 1rem;
   border: 0;
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--white);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--ink);
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
+  text-decoration: none;
 }
 
 .btn-main {
   min-height: 52px;
   padding-inline: 1.5rem;
-  background: var(--marigold);
+  background: var(--ink);
+  box-shadow: none;
+  color: #fff;
   font-size: 1.0625rem;
-  font-weight: 700;
 }
 
 .btn-quiet {
   background: transparent;
+  box-shadow: none;
 }
 
 .btn-danger {
-  color: #a90f2a;
-  box-shadow: inset 0 0 0 2px currentColor;
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
 .btn-icon {
@@ -138,41 +140,34 @@ button {
   flex: none;
 }
 
-/* Pressed means on, so the muted state shows in the button itself, not only its icon. */
-.btn-icon[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-
 .btn-red {
   background: var(--red);
+  box-shadow: none;
   color: #fff;
 }
 
 .btn-blue {
   background: var(--blue);
+  box-shadow: none;
   color: #fff;
 }
 
 .btn:active:not([aria-disabled]) {
-  filter: brightness(0.93);
+  opacity: 0.75;
 }
 
 .btn[aria-disabled] {
   cursor: default;
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 @media (hover: hover) {
   .btn:hover:not([aria-disabled]) {
-    filter: brightness(0.96);
+    box-shadow: inset 0 0 0 1.5px var(--ink);
   }
-  .btn-quiet:hover:not([aria-disabled]) {
-    background: var(--lilac-deep);
-    filter: none;
-  }
-  .btn-icon[aria-pressed="true"]:hover:not([aria-disabled]) {
-    background: var(--ink-soft);
+  .btn-main:hover:not([aria-disabled]) {
+    background: #33363d;
+    box-shadow: none;
   }
 }
 
@@ -188,22 +183,44 @@ button {
 
 .glyph {
   display: inline-block;
-  width: 11px;
-  height: 11px;
+  width: 0.75em;
+  height: 0.75em;
   flex: none;
-  fill: none;
+  fill: currentColor;
   stroke: currentColor;
   stroke-width: 2.2;
   stroke-linecap: round;
 }
 
 .glyph circle,
-.glyph rect {
-  stroke-width: 0;
+.glyph rect,
+.glyph .half-red,
+.glyph .half-blue {
+  stroke: none;
 }
 
-.glyph circle[fill="none"] {
-  stroke-width: 1.4;
+.glyph-red,
+.half-red {
+  color: var(--red);
+  fill: currentColor;
+}
+
+.glyph-blue,
+.half-blue {
+  color: var(--blue);
+  fill: currentColor;
+}
+
+.mark {
+  width: 33px;
+  height: 18px;
+  flex: none;
+}
+.mark-red {
+  fill: var(--red);
+}
+.mark-blue {
+  fill: var(--blue);
 }
 
 .row {
@@ -214,6 +231,7 @@ button {
 
 .row-fill > .btn {
   flex: 1 1 8rem;
+  padding-inline: 0.6rem;
   min-height: 52px;
 }
 
@@ -223,24 +241,24 @@ button {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field select {
   width: 100%;
   min-width: 0;
   height: 52px;
   padding: 0 0.9rem;
-  border: 2px solid var(--ink);
+  border: 1.5px solid #858a95;
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--white);
   font-size: 1.125rem;
   font-weight: 500;
 }
 
 .field input[aria-invalid] {
-  border-color: var(--red);
+  border: 2.5px solid var(--ink);
 }
 
 .field-error {
-  color: #8f0c23;
   font-weight: 600;
 }
 
@@ -257,7 +275,7 @@ button {
 }
 
 .stepper output {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -266,8 +284,7 @@ button {
   flex: none;
   padding: 0.05rem 0.4rem;
   border-radius: 5px;
-  background: var(--lilac);
-  color: var(--ink);
+  background: var(--ground);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -275,13 +292,19 @@ button {
 .hint {
   max-width: 60ch;
   color: var(--ink-soft);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
-/* Cords are drawn slightly wider than the board. */
-.home,
-.game {
-  overflow-x: clip;
+.fold summary {
+  display: list-item;
+  padding: 0.6rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fold p {
+  max-width: 60ch;
+  margin-bottom: 0.75rem;
 }
 
 /* ---------- home ---------- */
@@ -289,7 +312,7 @@ button {
 .home {
   display: grid;
   align-content: center;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-height: 100dvh;
   max-width: 28rem;
   margin: 0 auto;
@@ -297,34 +320,29 @@ button {
 }
 
 .home-intro h1 {
-  font-size: clamp(3.4rem, 19vw, 5rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.045em;
+  margin-left: -0.04em;
+  font-size: clamp(3rem, 17vw, 4.5rem);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.06em;
 }
 
 .home-intro p {
-  max-width: 34ch;
-  margin-top: 0.6rem;
-  font-size: 1.0625rem;
+  max-width: 38ch;
+  margin-top: 0.5rem;
 }
 
-.home-demo figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.15rem 1rem;
-  margin-top: 0.7rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
+.home-return {
+  margin-top: 1rem;
 }
 
-.say-red {
-  color: #a90f2a;
+.home-demo {
+  display: none;
 }
 
-.say-blue {
-  color: #1a3cb4;
+.home-start {
+  display: grid;
+  gap: 1.25rem;
 }
 
 .home-form {
@@ -337,52 +355,71 @@ button {
   letter-spacing: 0.22em;
 }
 
-@media (max-width: 859px) {
-  .home-invited .home-demo {
-    display: none;
-  }
+.home-screen {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1.5px solid var(--line);
+}
+
+.home-screen h2 {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+
+.home-screen p {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.home-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 @media (min-width: 860px) {
   .home {
     grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-    grid-template-areas: "intro demo" "form demo";
-    align-content: center;
+    grid-template-areas: "intro demo" "start demo";
     gap: 2rem clamp(3rem, 7vw, 7rem);
     max-width: 76rem;
     padding: 2rem 3rem;
   }
   .home-intro {
     grid-area: intro;
-    align-self: end;
   }
-  .home-form {
-    grid-area: form;
-    align-self: start;
+  .home-intro h1 {
+    font-size: 5.5rem;
+  }
+  .home-start {
+    grid-area: start;
   }
   .home-demo {
+    display: block;
     grid-area: demo;
     align-self: center;
   }
-  .home-intro h1 {
-    font-size: 6.25rem;
-    margin-left: -0.04em;
-  }
   .home-demo .board {
     --gap: 14px;
-    --word-max: 2rem;
+    --word-max: 1.9rem;
     --tile-min: 8.5rem;
   }
   .home-demo figcaption {
-    margin-top: 1.1rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+    margin-top: 1.25rem;
     font-size: 1.125rem;
+    font-weight: 600;
   }
 }
 
 /* ---------- board ---------- */
 
 .board {
-  --gap: 5px;
+  --gap: 6px;
   --word-max: 1.2rem;
   --tile-min: 44px;
   position: relative;
@@ -392,10 +429,8 @@ button {
   gap: var(--gap);
   width: 100%;
   container-type: inline-size;
-  isolation: isolate;
 }
 
-/* Tiles must not form stacking contexts: cords run over them but under badges. */
 .tile {
   position: relative;
   display: grid;
@@ -404,10 +439,9 @@ button {
   margin: 0;
   padding: 15px 1px 2px;
   border: 0;
-  border-radius: 9px;
-  background: var(--paper);
+  border-radius: 8px;
+  background: var(--white);
   color: var(--ink);
-  box-shadow: 0 3px 0 var(--lilac-deep);
   text-align: center;
   user-select: none;
   -webkit-user-select: none;
@@ -427,150 +461,123 @@ button {
   position: absolute;
   top: 6px;
   left: calc(50% - 5.5px);
+  width: 11px;
+  height: 11px;
+  color: inherit;
+}
+
+/* Untouched and playable: a slight edge says it can be pressed. */
+button.tile {
+  box-shadow: 0 2px 0 var(--line);
 }
 
 button.tile:active:not([aria-disabled]) {
   top: 2px;
-  box-shadow: 0 1px 0 var(--lilac-deep);
+  box-shadow: none;
 }
 
 @media (hover: hover) {
-  button.tile:hover:not([aria-disabled]) {
-    background: var(--lilac-pale);
+  button.tile:hover:not([aria-disabled], [aria-pressed="true"]) {
+    box-shadow: 0 0 0 2px var(--ink);
   }
 }
 
 button.tile[aria-disabled] {
-  background: var(--lilac-pale);
+  background: #f5f6f8;
   color: var(--ink-soft);
   box-shadow: none;
   cursor: default;
 }
 
-.tile:focus-visible {
-  outline-offset: 1px;
-}
-
 .tile-red {
-  background: var(--red-pale);
+  background: var(--red);
+  color: #fff;
 }
 .tile-blue {
-  background: var(--blue-pale);
-}
-.tile-neutral {
-  background: var(--stone);
-}
-.tile-shared {
-  background: linear-gradient(135deg, var(--red-pale) 50%, var(--blue-pale) 50%);
+  background: var(--blue);
+  color: #fff;
 }
 .tile-hazard {
   background: var(--ink);
   color: #fff;
 }
+.tile-shared {
+  background: linear-gradient(135deg, var(--red) 50%, var(--blue) 50%);
+  color: #fff;
+}
+.tile-shared .half-red,
+.tile-shared .half-blue {
+  color: #fff;
+}
 
+/* Played in an earlier round: the owner stays readable, the word steps back. */
 .tile-claimed {
-  box-shadow: none;
+  background: #dcdfe5;
+  color: var(--ink-soft);
 }
 .tile-claimed.tile-red {
-  background: var(--red-mid);
+  background: var(--red-pale);
+  color: #7a1022;
 }
 .tile-claimed.tile-blue {
-  background: var(--blue-mid);
-}
-.tile-claimed.tile-neutral {
-  background: var(--stone-mid);
+  background: var(--blue-pale);
+  color: #173290;
 }
 .tile-claimed .word {
   text-decoration: line-through;
   text-decoration-thickness: 1.5px;
 }
+.tile-claimed.tile-shared .half-red {
+  color: var(--red);
+}
+.tile-claimed.tile-shared .half-blue {
+  color: var(--blue);
+}
 
-.tile-by-red {
+.tile-by-red,
+button.tile-by-red {
   box-shadow: 0 0 0 3px var(--red);
 }
-.tile-by-blue {
+.tile-by-blue,
+button.tile-by-blue {
   box-shadow: 0 0 0 3px var(--blue);
+}
+/* On its own color the ring moves inside, so neighbors stay separate. */
+.tile-fresh.tile-red.tile-by-red,
+.tile-fresh.tile-blue.tile-by-blue {
+  box-shadow: inset 0 0 0 3px currentColor;
 }
 .tile-by-both {
   box-shadow:
-    0 0 0 3px var(--red),
-    0 0 0 6px var(--blue);
+    -1.5px 0 0 1.5px var(--red),
+    1.5px 0 0 1.5px var(--blue);
 }
 
 .badge {
   position: absolute;
-  z-index: 2;
   top: 4px;
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
+  box-shadow: 0 0 0 1.5px #fff;
   color: #fff;
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1;
 }
 .badge-red {
-  left: 4px;
+  left: 5px;
   border-radius: 50%;
   background: var(--red);
 }
 .badge-blue {
-  right: 4px;
-  border-radius: 4px;
+  right: 5px;
+  border-radius: 3px;
   background: var(--blue);
 }
 
-/* Extending by one gap makes each viewBox unit exactly one tile plus its gap. */
-.cord {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-  width: calc(100% + var(--gap));
-  height: calc(100% + var(--gap));
-  overflow: visible;
-  pointer-events: none;
-  mix-blend-mode: multiply;
-}
-.cord-red {
-  transform: translate(14px, 14px);
-}
-.cord-blue {
-  transform: translate(calc(-14px - var(--gap)), 14px);
-}
-
-.cord path {
-  fill: none;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.cord-core {
-  stroke-width: 6px;
-}
-.cord-twist {
-  stroke-width: 2px;
-  stroke-dasharray: 2 6;
-}
-.cord-red .cord-core {
-  stroke: var(--red);
-}
-.cord-red .cord-twist {
-  stroke: #ff9c9f;
-}
-.cord-blue .cord-core {
-  stroke: var(--blue);
-}
-.cord-blue .cord-twist {
-  stroke: #a5b9ff;
-}
-
-.cord g {
-  animation: appear 0.18s ease-out both;
-}
-
-/* The one staged moment: both lists string themselves out together. */
-.board-staged .cord g,
+/* The one staged moment: both teams' guesses count themselves out together. */
 .board-staged .badge {
   animation: appear 0.25s ease-out both;
   animation-delay: calc(var(--step) * 0.38s + 0.15s);
@@ -579,6 +586,7 @@ button.tile[aria-disabled] {
 @keyframes appear {
   from {
     opacity: 0;
+    transform: scale(1.8);
   }
 }
 
@@ -601,7 +609,7 @@ button.tile[aria-disabled] {
   display: flex;
   align-items: center;
   margin-right: auto;
-  gap: 0.5rem;
+  gap: 0.6rem;
   min-height: 44px;
   padding: 0 0.3rem;
   border: 0;
@@ -610,39 +618,24 @@ button.tile[aria-disabled] {
 }
 
 .bar-name {
-  font-family: var(--display);
-  font-size: 1.3rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.mark {
-  width: 36px;
-  height: 24px;
-  fill: none;
-  stroke-width: 5.5;
-  stroke-linecap: round;
-}
-.mark-red {
-  stroke: var(--red);
-}
-.mark-blue {
-  stroke: var(--blue);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 .bar-state {
   height: 0;
   overflow: hidden;
   font-size: 0.9375rem;
-  font-weight: 650;
+  font-weight: 600;
   text-align: center;
 }
 
-/* A full-width line of its own: never squeezed beside the buttons, so it never clips. */
 .bar-state-on {
   height: auto;
   padding: 0.35rem 1rem;
-  background: var(--marigold);
+  background: var(--ink);
+  color: #fff;
 }
 
 .bar-code {
@@ -654,37 +647,22 @@ button.tile[aria-disabled] {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-decoration: underline;
-  text-decoration-thickness: 2px;
+  text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
 }
 
 @media (max-width: 479px) {
+  .room-intro .bar-name,
   .room-game .bar-name {
     display: none;
   }
-}
-
-.takeover {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 1rem;
-  background: var(--ink);
-  color: #fff;
-  font-weight: 600;
-}
-
-.takeover .btn {
-  flex: none;
-  color: var(--ink);
 }
 
 /* ---------- lobby ---------- */
 
 .lobby {
   display: grid;
-  gap: 1.75rem;
+  gap: 2rem;
   width: 100%;
   max-width: 34rem;
   margin: 0 auto;
@@ -717,11 +695,10 @@ button.tile[aria-disabled] {
 }
 
 .invite-code {
-  font-family: var(--display);
-  font-size: clamp(2.3rem, 12vw, 3.25rem);
-  font-weight: 800;
+  font-size: clamp(2.2rem, 11.5vw, 3.25rem);
+  font-weight: 750;
   line-height: 1;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 
 .invite .btn {
@@ -732,12 +709,12 @@ button.tile[aria-disabled] {
 .invite-note {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.75rem;
   grid-column: 1 / -1;
   font-size: 0.875rem;
 }
 
-.invite-note [role="status"] {
+.invite-note [role="status"]:not(:empty) {
+  margin-right: 0.75rem;
   font-weight: 700;
 }
 
@@ -753,43 +730,61 @@ button.tile[aria-disabled] {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 0.75rem;
 }
 
 .section-head h1 {
   font-size: 1.75rem;
 }
 
+.seat-prompt {
+  max-width: 60ch;
+  margin: 0.4rem 0 0.9rem;
+}
+
 .sides {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-radius: 14px;
-  overflow: hidden;
+  gap: 0.6rem;
 }
 
 .side {
   display: grid;
   align-content: start;
-  padding: 0.9rem 0.75rem;
-  color: #fff;
-}
-
-.side-red {
-  background: var(--red);
-}
-.side-blue {
-  background: var(--blue);
+  padding: 0.9rem 0.7rem 0.7rem;
+  border-radius: 14px;
+  background: var(--white);
 }
 
 .side h2 {
-  font-size: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 1.5rem;
+}
+
+.side-red h2,
+.panel-red h2,
+.panel-red .score {
+  color: var(--red);
+}
+.side-blue h2,
+.panel-blue h2,
+.panel-blue .score {
+  color: var(--blue);
 }
 
 .side h3 {
-  margin: 0.75rem 0 0.3rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
   line-height: 1.25;
+}
+
+.side h3 small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 450;
 }
 
 .side ul {
@@ -798,22 +793,29 @@ button.tile[aria-disabled] {
   gap: 0.35rem;
 }
 
-.side ul:not(:empty) + .btn-seat {
+.side ul + .btn-seat {
   margin-top: 0.35rem;
+}
+
+.side-empty {
+  min-height: 44px;
+  padding-top: 0.6rem;
+  color: var(--ink-soft);
 }
 
 .btn-seat {
   align-self: start;
   width: 100%;
-  padding-inline: 0.4rem;
-  background: transparent;
-  color: #fff;
+  padding-inline: 0.3rem;
   font-size: 0.9375rem;
-  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.75);
 }
-
-.side :focus-visible {
-  outline-color: #fff;
+.side-red .btn-seat {
+  box-shadow: inset 0 0 0 1.5px var(--red);
+  color: #b5142f;
+}
+.side-blue .btn-seat {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+  color: var(--blue);
 }
 
 .person {
@@ -826,9 +828,12 @@ button.tile[aria-disabled] {
   padding: 0.35rem 0.65rem;
   border: 0;
   border-radius: 9px;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--ground);
   text-align: left;
+}
+
+.person .tag {
+  background: var(--white);
 }
 
 .person-name {
@@ -846,13 +851,8 @@ button.tile[aria-disabled] {
 
 .watchers {
   display: grid;
-  gap: 0.6rem;
+  gap: 0.5rem;
   margin-top: 1.25rem;
-}
-
-.watchers h2,
-.settings h2 {
-  font-size: 1.35rem;
 }
 
 .watchers ul {
@@ -863,17 +863,81 @@ button.tile[aria-disabled] {
 
 .watchers .person {
   width: auto;
+  background: var(--white);
+}
+
+.watchers .person .tag {
+  background: var(--ground);
+}
+
+.lobby-seats .fold {
+  margin-top: 0.75rem;
 }
 
 .settings {
   display: grid;
+  align-content: start;
+}
+
+.settings > h2 {
+  margin-bottom: 0.4rem;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  min-height: 56px;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.setting small,
+.board-settings summary small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 450;
+}
+
+.board-settings {
+  border-top: 1px solid var(--line);
+}
+
+.board-settings summary small {
+  display: inline;
+  margin-left: 0.4rem;
+  font-size: 0.9375rem;
+}
+
+/* Says why a stepper is blocked and what unblocks it. */
+.setting .why,
+.fold .why {
+  flex: 1 0 100%;
+  max-width: 38ch;
+  margin: 0;
+  padding-bottom: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.setting select {
+  height: 44px;
+  padding: 0 0.6rem;
+  border: 1.5px solid #858a95;
+  border-radius: 10px;
+  background: var(--white);
+  font-weight: 600;
 }
 
 .mix {
   display: grid;
   grid-template-columns: repeat(var(--cols), 20px);
   gap: 4px;
-  margin-top: 0.75rem;
+  margin-top: 0.25rem;
 }
 
 .mix span {
@@ -887,7 +951,7 @@ button.tile[aria-disabled] {
   background: var(--blue);
 }
 .mix-neutral {
-  background: var(--paper);
+  background: var(--white);
 }
 .mix-hazard {
   background: var(--ink);
@@ -896,49 +960,9 @@ button.tile[aria-disabled] {
   background: linear-gradient(120deg, var(--red) 50%, var(--blue) 50%);
 }
 
-.mix-text {
+.fold .mix-text {
   margin: 0.5rem 0 0.6rem;
   font-size: 0.9375rem;
-}
-
-.setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 1rem;
-  min-height: 54px;
-  border-top: 1px solid var(--lilac-deep);
-}
-
-/* Says why a stepper is blocked and what unblocks it. */
-.why {
-  flex: 1 0 100%;
-  max-width: 34ch;
-  padding-bottom: 0.5rem;
-  color: var(--ink-soft);
-  font-size: 0.8125rem;
-  line-height: 1.3;
-}
-
-.clue-number .why {
-  max-width: 9rem;
-  padding: 0;
-}
-
-.setting small {
-  display: block;
-  color: var(--ink-soft);
-  font-size: 0.8125rem;
-}
-
-.setting select {
-  height: 44px;
-  padding: 0 0.6rem;
-  border: 0;
-  border-radius: 10px;
-  background: var(--paper);
-  font-weight: 600;
 }
 
 .switch {
@@ -950,7 +974,7 @@ button.tile[aria-disabled] {
   margin: 0;
   border: 2px solid var(--ink);
   border-radius: 16px;
-  background: var(--paper);
+  background: var(--white);
   cursor: pointer;
 }
 
@@ -971,7 +995,7 @@ button.tile[aria-disabled] {
 }
 
 .switch:checked::before {
-  background: var(--marigold);
+  background: var(--white);
   transform: translateX(24px);
 }
 
@@ -983,10 +1007,11 @@ button.tile[aria-disabled] {
   align-items: center;
   justify-content: center;
   gap: 1.25rem;
+  min-height: 72px;
   margin-top: auto;
-  padding: 0.7rem 1rem max(0.7rem, env(safe-area-inset-bottom));
-  background: var(--ink);
-  color: #fff;
+  padding: 0.6rem 1rem max(0.6rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--white);
 }
 
 .lobby-dock p {
@@ -997,38 +1022,25 @@ button.tile[aria-disabled] {
 
 .lobby-dock .btn {
   flex: none;
-  color: var(--ink);
-}
-
-.lobby-dock .btn[aria-disabled] {
-  background: #6f6190;
-  color: #fff;
-  opacity: 1;
-}
-
-.lobby-dock :focus-visible,
-.takeover :focus-visible {
-  outline-color: #fff;
 }
 
 @media (min-width: 900px) {
   .lobby {
     grid-template-columns: minmax(0, 21rem) minmax(0, 1fr);
-    grid-template-areas: "seats-side seats" "settings seats";
+    grid-template-areas: "invite seats" "settings seats";
     grid-template-rows: auto 1fr;
     gap: 2rem 3.5rem;
     max-width: 70rem;
     padding: 1.5rem 2rem 2.5rem;
   }
   .lobby-invite {
-    grid-area: seats-side;
+    grid-area: invite;
   }
   .lobby-seats {
     grid-area: seats;
   }
   .settings {
     grid-area: settings;
-    align-content: start;
   }
   .lobby .invite {
     grid-template-columns: minmax(0, 1fr);
@@ -1036,17 +1048,168 @@ button.tile[aria-disabled] {
   .lobby .invite-qr {
     width: 13rem;
   }
+  .sides {
+    gap: 1rem;
+  }
   .side {
     padding: 1.5rem;
   }
   .side h2 {
-    font-size: 3rem;
-  }
-  .side h3 {
-    font-size: 0.9375rem;
+    font-size: 2rem;
   }
   .section-head h1 {
-    font-size: 2.5rem;
+    font-size: 2.25rem;
+  }
+}
+
+/* Someone who followed a link needs a seat first, not another invite. */
+@media (max-width: 899px) {
+  .lobby:not(.lobby-host) .lobby-invite {
+    order: 1;
+  }
+}
+
+/* ---------- how to play ---------- */
+
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.1rem;
+}
+
+.guide-steps {
+  display: grid;
+  gap: 0.6rem;
+  padding-left: 1.3rem;
+  list-style: decimal;
+}
+
+.guide-steps li::marker {
+  font-weight: 700;
+}
+
+.example {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: var(--ground);
+}
+
+.example .board {
+  --tile-min: 60px;
+}
+
+.example .tile {
+  padding-top: 22px;
+}
+
+.example figcaption {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.key-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.3;
+}
+
+.key-list dt {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.key-list .mark {
+  width: 22px;
+  height: 12px;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0.25rem 1rem 1.5rem;
+}
+
+.intro h2 {
+  margin-bottom: 0.7rem;
+}
+
+.intro-role {
+  display: grid;
+  gap: 0.4rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+}
+
+.intro-red {
+  background: var(--red);
+}
+.intro-blue {
+  background: var(--blue);
+}
+
+.intro-role h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-size: 1.6rem;
+}
+
+.intro-role .glyph {
+  color: inherit;
+}
+
+.intro .example {
+  background: var(--white);
+}
+
+.intro .example .board {
+  padding: 0.35rem;
+  border-radius: 10px;
+  background: var(--ground);
+}
+
+.countdown strong {
+  display: inline-block;
+  min-width: 1.3em;
+  font-size: 1.5rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (min-width: 900px) {
+  .intro {
+    flex: 1;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-content: center;
+    gap: 3.5rem;
+    max-width: 70rem;
+    padding: 1.5rem 2rem;
+  }
+  .intro-role {
+    align-content: center;
+    gap: 1rem;
+    padding: 2.25rem;
+    font-size: 1.25rem;
+  }
+  .intro-role h1 {
+    font-size: 2.75rem;
+  }
+  .intro .guide {
+    font-size: 1.125rem;
   }
 }
 
@@ -1064,19 +1227,18 @@ button.tile[aria-disabled] {
 .panel {
   display: grid;
   align-content: start;
-  gap: 0.25rem;
+  gap: 0.15rem;
   min-width: 0;
-  padding: 0.5rem 0.75rem 0.6rem;
-  color: #fff;
+  padding: 0.45rem 0.75rem 0.5rem;
+  background: var(--white);
 }
 
 .panel-red {
   grid-area: red;
-  background: var(--red);
+  border-right: 1px solid var(--line);
 }
 .panel-blue {
   grid-area: blue;
-  background: var(--blue);
 }
 
 .panel-top {
@@ -1087,16 +1249,10 @@ button.tile[aria-disabled] {
 }
 
 .panel h2 {
-  font-size: 1.25rem;
-}
-
-.panel-you {
-  margin-left: 0.4rem;
-  font-family: var(--sans);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-size: 1.15rem;
 }
 
 .score {
@@ -1107,36 +1263,42 @@ button.tile[aria-disabled] {
 }
 
 .score small {
+  color: var(--ink-soft);
   font-size: 0.875rem;
   font-weight: 500;
 }
 
-/* Score as cross-stitches worked into the team's cloth. */
-.stitches {
+.pips {
   display: none;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
-.stitch {
-  width: 17px;
-  height: 17px;
-  background:
-    linear-gradient(45deg, transparent 41%, currentColor 41% 59%, transparent 59%),
-    linear-gradient(-45deg, transparent 41%, currentColor 41% 59%, transparent 59%);
-  opacity: 0.32;
+.pip {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--red);
+  border-radius: 50%;
 }
-
-.stitch-done {
-  opacity: 1;
+.panel-blue .pip {
+  border-color: var(--blue);
+  border-radius: 2px;
+}
+.pip-done {
+  background: var(--red);
+}
+.panel-blue .pip-done {
+  background: var(--blue);
 }
 
 .clue {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
   min-width: 0;
-  line-height: 1.15;
+  font-size: 0.9375rem;
+  line-height: 1.2;
 }
 
 .clue strong {
@@ -1146,24 +1308,20 @@ button.tile[aria-disabled] {
 }
 
 .clue-count {
-  display: grid;
-  place-items: center;
   flex: none;
-  min-width: 1.7rem;
-  height: 1.7rem;
-  border-radius: 6px;
-  background: #fff;
-  color: var(--ink);
-  font-weight: 750;
+  font-weight: 650;
 }
 
 .panel-status {
+  color: var(--ink-soft);
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.3;
 }
 
 .panel-ready {
-  font-weight: 700;
+  color: var(--ink);
+  font-weight: 650;
 }
 
 .panel-ready::before {
@@ -1187,40 +1345,73 @@ button.tile[aria-disabled] {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.3rem 1rem;
+  gap: 0.4rem 1rem;
   padding: 0.6rem 0.75rem 0.5rem;
 }
 
+.role {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.role-red {
+  background: var(--red);
+}
+.role-blue {
+  background: var(--blue);
+}
+.role .glyph {
+  color: inherit;
+}
+
+.directions {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.directions p {
+  max-width: 65ch;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
 .headline {
-  flex: 1;
-  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+  font-size: 1.2rem;
   line-height: 1.2;
 }
 
 .game-over .headline {
-  font-size: 2.75rem;
-  font-weight: 800;
-  letter-spacing: -0.035em;
+  font-size: 2.5rem;
+  font-weight: 750;
+  letter-spacing: -0.045em;
 }
 
 .headline-red {
-  color: #b3142e;
+  color: var(--red);
 }
 .headline-blue {
-  color: #1a3cb4;
+  color: var(--blue);
 }
 
 .timer {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  margin-left: auto;
 }
 
 .timer-line {
   width: 4rem;
   height: 6px;
   border-radius: 3px;
-  background: var(--lilac-deep);
+  background: var(--line);
   overflow: hidden;
 }
 
@@ -1233,22 +1424,23 @@ button.tile[aria-disabled] {
 }
 
 .timer-text {
+  padding: 0 0.35rem;
+  border-radius: 6px;
   font-size: 1.125rem;
-  font-weight: 750;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .timer-low .timer-text {
-  padding: 0 0.4rem;
-  border-radius: 6px;
-  background: var(--marigold);
+  background: var(--ink);
+  color: #fff;
 }
 
 .board-wrap {
   grid-area: board;
   display: grid;
   min-width: 0;
-  padding: 0.2rem 0.4rem 0.5rem;
+  padding: 0.2rem 0.5rem 0.6rem;
 }
 
 .board-wrap .board {
@@ -1261,40 +1453,53 @@ button.tile[aria-disabled] {
   z-index: 3;
   bottom: 0;
   display: grid;
-  gap: 0.55rem;
+  gap: 0.5rem;
   padding: 0.5rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
-  background: var(--lilac);
+  background: var(--ground);
+}
+
+.dock:empty {
+  display: none;
 }
 
 .dock > .btn {
   width: 100%;
 }
 
-.dock-note {
-  padding-block: 0.25rem;
+.dock-note,
+.submitted {
+  text-align: center;
+}
+
+/* What happens after the button above is pressed. */
+.after {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
   text-align: center;
 }
 
 .clue-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.55rem 0.75rem;
-}
-
-.clue-field {
-  flex: 1 1 100%;
-}
-
-.clue-number {
   display: grid;
-  gap: 0.2rem;
-  font-size: 0.875rem;
-  font-weight: 600;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
 
-.clue-form .btn-main {
-  flex: 1;
+.clue-field,
+.clue-ask,
+.clue-form .after {
+  grid-column: 1 / -1;
+}
+
+.clue-ask {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.clue-max {
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 .legend {
@@ -1309,11 +1514,6 @@ button.tile[aria-disabled] {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-}
-
-.pick-help {
-  font-size: 0.9375rem;
-  line-height: 1.3;
 }
 
 .pick-list {
@@ -1353,15 +1553,26 @@ button.tile[aria-disabled] {
   background: var(--red);
 }
 .pick-list-blue .pick-place {
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--blue);
 }
 
 .latest {
-  display: grid;
-  gap: 0.15rem;
   max-width: 65ch;
-  line-height: 1.3;
+  line-height: 1.35;
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 48px;
+}
+
+.next .btn {
+  flex: 1;
+  max-width: 20rem;
 }
 
 @media (min-width: 900px) {
@@ -1370,7 +1581,7 @@ button.tile[aria-disabled] {
     min-height: 40rem;
   }
   .game {
-    grid-template-columns: clamp(11rem, 17vw, 16rem) minmax(0, 1fr) clamp(11rem, 17vw, 16rem);
+    grid-template-columns: clamp(12rem, 17vw, 17rem) minmax(0, 1fr) clamp(12rem, 17vw, 17rem);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas: "red status blue" "red board blue" "red dock blue";
     min-height: 0;
@@ -1378,23 +1589,21 @@ button.tile[aria-disabled] {
   .panel {
     gap: 0.9rem;
     padding: 1.5rem 1.25rem;
+    border: 0;
     overflow-y: auto;
   }
   .panel-red {
-    border-radius: 0 18px 0 0;
+    border-radius: 0 16px 0 0;
   }
   .panel-blue {
-    border-radius: 18px 0 0 0;
+    border-radius: 16px 0 0 0;
   }
   .panel-top {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
   .panel h2 {
-    font-size: 2rem;
-  }
-  .panel-you {
-    font-size: 0.875rem;
+    font-size: 1.75rem;
   }
   .score {
     font-size: 5.5rem;
@@ -1404,16 +1613,16 @@ button.tile[aria-disabled] {
     font-size: 1.5rem;
     letter-spacing: 0;
   }
-  .stitches {
+  .pips {
     display: flex;
-    gap: 5px;
   }
   .clue {
+    display: grid;
     font-size: 1.5rem;
   }
   .clue-count {
-    min-width: 2.75rem;
-    height: 2.75rem;
+    font-size: 1.125rem;
+    font-weight: 500;
   }
   .panel-status {
     font-size: 1rem;
@@ -1427,11 +1636,17 @@ button.tile[aria-disabled] {
   .status {
     padding: 0.75rem 1.75rem;
   }
+  .role {
+    font-size: 1rem;
+  }
   .headline {
     font-size: 1.75rem;
   }
+  .directions p {
+    font-size: 1.125rem;
+  }
   .game-over .headline {
-    font-size: 4rem;
+    font-size: 3.5rem;
   }
   .timer-line {
     width: 9rem;
@@ -1444,24 +1659,37 @@ button.tile[aria-disabled] {
     padding: 0.25rem 1.75rem 0.75rem;
   }
   .board-wrap .board {
-    --gap: 11px;
-    --word-max: 1.75rem;
+    --gap: 10px;
+    --word-max: 1.9rem;
     max-height: none;
   }
   .dock {
     position: static;
+    justify-items: center;
     padding: 0.5rem 1.75rem 1.25rem;
   }
   .dock > .btn {
     width: auto;
     min-width: 16rem;
-    justify-self: center;
+  }
+  .dock > .row-fill,
+  .next {
+    width: min(100%, 32rem);
   }
   .clue-form {
-    flex-wrap: nowrap;
+    width: min(100%, 32rem);
   }
-  .clue-field {
-    flex: 1 1 auto;
+  /* Typed clues: field, number and button share one line to leave the board room. */
+  .clue-form:has(.clue-field) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0.3rem 1.25rem;
+    width: min(100%, 48rem);
+  }
+  .clue-form .clue-field {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .clue-form:has(.clue-field) .clue-ask {
+    grid-area: 1 / 2 / 2 / 4;
   }
 }
 
@@ -1475,17 +1703,15 @@ button.tile[aria-disabled] {
     padding-bottom: 0.1rem;
   }
   .panel {
-    gap: 0.1rem;
-    padding: 0.35rem 0.6rem 0.4rem;
-  }
-  .panel h2 {
-    font-size: 1.1rem;
+    gap: 0.05rem;
+    padding: 0.35rem 0.75rem 0.4rem;
   }
   .status {
-    padding: 0.35rem 0.75rem 0.25rem;
+    gap: 0.3rem 0.75rem;
+    padding: 0.5rem 0.75rem 0.35rem;
   }
   .headline {
-    font-size: 1.05rem;
+    font-size: 1.125rem;
   }
   .game-over .headline {
     font-size: 2.25rem;
@@ -1494,7 +1720,7 @@ button.tile[aria-disabled] {
     width: 2.5rem;
   }
   .board-wrap {
-    padding: 0.1rem 0.4rem 0.35rem;
+    padding: 0.15rem 0.5rem 0.4rem;
   }
   .dock {
     gap: 0.4rem;
@@ -1502,42 +1728,91 @@ button.tile[aria-disabled] {
   }
   .dock > .btn,
   .dock .row-fill > .btn,
+  .next .btn,
   .clue-form .btn-main {
     min-height: 48px;
   }
-  .pick-help {
-    font-size: 0.875rem;
-    line-height: 1.25;
+  .after {
+    font-size: 0.8125rem;
   }
   .pick-list {
     max-height: 3.4rem;
   }
 }
 
-/* Short phones (320×568): the pick list becomes one scrolling line, and the
-   pick help leaves the layout but stays available to screen readers (the
-   count is also visible on the numbered tiles and the lock button). */
-@media (max-width: 479px) and (max-height: 600px) {
-  .timer-line {
+/* Short tiles: a smaller number leaves the word clear. The list below repeats it. */
+@media (max-width: 479px) and (max-height: 700px) {
+  .game .badge {
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Five or six rows on a short phone: secondary lines leave the layout but stay
+   available to screen readers, and the pick list becomes one scrolling line. */
+@media (max-width: 479px) and (max-height: 700px) {
+  .game-tall .board {
+    --gap: 4px;
+  }
+  .game-tall .board-wrap {
+    padding-block: 0.1rem 0.25rem;
+  }
+  .game-tall .status {
+    gap: 0.15rem 0.75rem;
+    padding-block: 0.3rem 0.2rem;
+  }
+  .game-tall .role {
+    padding-block: 0;
+    font-size: 0.8125rem;
+  }
+  .game-tall .timer-text {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .game-tall .headline {
+    font-size: 1rem;
+  }
+  .game-tall .timer-line {
     display: none;
   }
-  .pick-help {
+  .game-tall .directions p,
+  .game-tall .after,
+  .game-tall .panel-status,
+  .game-tall .clue-field > span {
     position: absolute;
     width: 1px;
     height: 1px;
-    margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .pick-list {
+  .game-tall .clue-field input {
+    height: 44px;
+  }
+  .game-tall .clue-ask {
+    font-size: 0.875rem;
+  }
+  .game-tall .pick-list {
     flex-wrap: nowrap;
     max-height: none;
     overflow: auto hidden;
+    scrollbar-width: none;
   }
-  .pick-list li {
+  .game-tall .pick-list li {
     flex: none;
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 479px) and (max-height: 600px) {
+  .game .after {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .timer-line {
+    display: none;
   }
 }
 
@@ -1550,14 +1825,14 @@ button.tile[aria-disabled] {
   padding: 0;
   border: 0;
   border-radius: 16px;
-  background: var(--lilac-pale);
+  background: var(--white);
   color: var(--ink);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .modal::backdrop {
-  background: rgb(33 18 63 / 0.66);
+  background: rgb(0 0 0 / 0.6);
 }
 
 .modal-body {
@@ -1577,36 +1852,11 @@ button.tile[aria-disabled] {
 .modal-head h2 {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: 1.6rem;
+  font-size: 1.5rem;
 }
 
-.prose {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.prose ol {
-  display: grid;
-  gap: 0.6rem;
-  padding-left: 1.3rem;
-  list-style: decimal;
-}
-
-.prose ol li::marker {
-  font-weight: 700;
-}
-
-.prose h3 {
-  font-size: 1.0625rem;
-}
-
-.key-list {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.key-list .glyph {
-  margin-right: 0.15rem;
+.modal .invite-qr {
+  padding: 0;
 }
 
 .choice-list {
@@ -1618,31 +1868,18 @@ button.tile[aria-disabled] {
   box-shadow: inset 0 0 0 3px var(--ink);
 }
 
-.choice-red {
-  background: var(--red-pale);
-}
-.choice-blue {
-  background: var(--blue-pale);
-}
-
 .roster li {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--lilac-deep);
+  border-bottom: 1px solid var(--line);
 }
 
 .roster-role {
   margin-left: auto;
   color: var(--ink-soft);
   text-align: right;
-}
-
-.history summary {
-  padding: 0.5rem 0;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .history ol {
@@ -1654,6 +1891,12 @@ button.tile[aria-disabled] {
   overflow-y: auto;
 }
 
+.replace-form {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1661,31 +1904,4 @@ button.tile[aria-disabled] {
     animation: none !important;
     transition: none !important;
   }
-}
-
-/* ---------- recovery: replace a missing player, return to room ---------- */
-
-.home-return {
-  margin-top: 1rem;
-}
-
-.replace > p {
-  margin-bottom: 0.6rem;
-}
-
-.replace-form {
-  display: grid;
-  gap: 0.75rem;
-  padding-bottom: 0.5rem;
-}
-
-.replace .field select {
-  width: 100%;
-  min-width: 0;
-  height: 48px;
-  padding: 0 0.8rem;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: var(--paper);
-  font-weight: 500;
 }

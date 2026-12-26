@@ -31,6 +31,7 @@ test("server rejects stale locks, duplicate taps and impersonation under concurr
     });
   const host = await read(0, { name: "Host" });
   code = host.code;
+  expect(host.seats[0].role).toBe("spectator");
   const [blue, red, mate] = await Promise.all(
     ["Blue", "Red", "Mate"].map((name, i) => read(i + 1, { name })),
   );
@@ -47,6 +48,7 @@ test("server rejects stale locks, duplicate taps and impersonation under concurr
     ).error,
   ).toBeTruthy();
   for (const [seat, team, role] of [
+    [host, "red", "operator"],
     [blue, "blue", "operator"],
     [red, "red", "player"],
     [mate, "blue", "player"],
@@ -63,8 +65,14 @@ test("server rejects stale locks, duplicate taps and impersonation under concurr
       ).error,
     ).toBeFalsy();
   }
-  const start = (await action(0, await read(0), { type: "start" })).room;
+  const intro = (await action(0, await read(0), { type: "start" })).room;
+  expect(intro.phase).toBe("intro");
+  expect(intro.board).toEqual([]);
+  const start = (await action(0, intro, { type: "begin" })).room;
   expect(start.phase).toBe("clues");
+  const lateStart = await action(0, intro, { type: "begin" });
+  expect(lateStart.error).toBeFalsy();
+  expect(lateStart.room.version).toBe(start.version);
   expect(start.board.every((t) => t.kind)).toBeTruthy();
   const player = await read(2);
   expect(player.board.some((t) => "kind" in t)).toBeFalsy();
@@ -94,6 +102,11 @@ test("server rejects stale locks, duplicate taps and impersonation under concurr
   ]);
   expect(additions.every((r) => !r.error)).toBeTruthy();
   const latest = await read(2);
+  for (const op of [0, 1]) {
+    const privateView = await read(op);
+    expect(privateView.picks.red).toEqual([]);
+    expect(privateView.nominations.red).toEqual([]);
+  }
   expect([...latest.picks.red].sort()).toEqual([3, 4]);
   expect((await read(4)).picks.red).toEqual(latest.picks.red);
   expect(latest.nominations.red).toEqual(
@@ -109,5 +122,6 @@ test("server rejects stale locks, duplicate taps and impersonation under concurr
   ]);
   expect(locks.every((r) => !r.error)).toBeTruthy();
   expect((await read(0)).phase).toBe("reveal");
+  expect((await read(0)).picks.red).toEqual(latest.picks.red);
   expect((await tap()).error).toBeTruthy();
 });

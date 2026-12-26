@@ -28,12 +28,26 @@ Both operators privately commit a clue and a count, then announce their clues al
 - Keep untimed games untimed. The host can substitute a watcher for a missing operator, player or shared table. The board, score, locked clues and pending guesses stay with the room. The outgoing device becomes a watcher. Trust the host to avoid moving someone who has seen the key into a guessing role.
 - Preserve the seat across a lost join response. A room link carries the code and the browser holds the credential. A second device can join with a distinct nickname. After 90 seconds without a host check-in a seated participant may take over.
 - Use the time remaining according to the server so different phone clocks do not change deadlines. Recheck the phase on every action. When teammates add different words at the same time, preserve both in server commit order if space allows and the original list is still intact. Require an exact list match for undo and lock.
-- Fit words to tile width. Five-column boards use up to seven letters and six-column boards use up to six. Smaller grids can draw from the entire library.
+- Fit words to tile width. Five-column boards use up to seven letters and six-column boards use up to six. Narrower grids can use the entire active pool of 556 words.
 - Show taps immediately, even on a slow connection. Save them in order and wait for confirmation before enabling Lock. If a save fails, discard dependent edits and show the last confirmed list.
+
+## In-person playtest · 1.1
+
+| What went wrong | Cause and change |
+| --- | --- |
+| The screen everyone could see became a private key. | The creator automatically got Red's operator seat. A phone host now chooses a seat. **Open a room screen** hosts without a nickname and keeps the public board out of seat selection and shuffling. A pass-around device is a separate option for entering guesses. |
+| Players missed their role and the meaning of the number. | Rules were optional and the controls assumed everyone had read them. Every game opens with a 20-second role explanation, a sound cue if enabled and a worked example. The host can start early. Live instructions name the next action. |
+| Too many colors competed with the two teams. | Neutral words and other UI elements looked like additional teams. Reserve color for Red and Blue, reinforce them with circles and squares, and use white for neutral tiles and black for hazards. |
+| The words were familiar but hard to connect. | Random independent draws ignored relationships. Use [overlapping associations](../data/associations.json) and wildcards from the existing library. If a team lacks a connection, favor a related final word when one fits. This still leaves competing interpretations and occasional difficult hands. |
+| People asked what “lock” did and how to change a submission. | Finality was implicit. Submit names the action and shows the count. Edit reopens the clue or list until the other side submits or time runs out. A withdrawn clue never becomes public on timeout. |
+| Operators reacted to tentative guesses. | The API treated operators as guessers on their own team. Keep pending picks and authors off both operators' devices even after one team submits. Reveal together, then summarize both scores. |
+| Players waited for the host or missed the clock setting. | Timer settings were easy to overlook and only the host could advance the round. Default to 60 seconds per decision with a visible off switch. The results stay up for ten seconds even with the timer off, then any connected device can advance the game automatically. |
+| Friends saw a disconnect warning while the host was still present. | Hidden tabs skipped check-ins, and the warning treated silence as proof of disconnection. Keep polling on the host when the browser allows it. Offer takeover in the room menu after 90 seconds. A sleeping phone can still suspend the tab. |
 
 ## Verification
 
 - [Engine tests](../tests/game.test.ts) validate all 45,600 combinations of board mix, timer preset and clue mode. One game per distinct board mix reaches a simultaneous finish. Separate scenarios cover stops, hazards, shared collisions, deadlines and private views.
 - [Four-phone play](../e2e/game.spec.ts) runs through a final one-word clue, a win and a rematch. [Shared-table play](../e2e/table.spec.ts) covers typed clues, hiding picks, timed passes and transferring a pending list to another device.
+- [Room-screen play](../e2e/display.spec.ts) checks a separate public host, four phones, the sound cue and the automatic walkthrough with decision timers off.
 - [Recovery](../e2e/recovery.spec.ts) drops a response after the server saves the seat and tests host takeover with the real 90-second delay. [Concurrent requests](../e2e/server.spec.ts) exercise simultaneous commits, conflicting taps and stale locks.
 - Browser tests use separate contexts. The share test captures the URL passed to the browser. Checking the native share sheet, haptics and audio volume still requires real hardware.

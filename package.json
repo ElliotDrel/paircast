@@ -1,6 +1,6 @@
 {
   "name": "paircast",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -14,7 +14,6 @@
     "test:db": "node --env-file=.env scripts/check-supabase.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/fraunces": "^5.2.0",
     "@fontsource-variable/geist": "^5.2.0",
     "@supabase/supabase-js": "^2.121.0",
     "next": "16.5.3",

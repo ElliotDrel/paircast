@@ -1,5 +1,4 @@
-import { randomInt } from "node:crypto";
-import words from "../data/words.en.json";
+import { deal, shuffle } from "./deck";
 import {
   defaults,
   teams,
@@ -49,14 +48,6 @@ function settings(o: Options): Options {
   return { rows, cols, targets, shared, hazards, seconds, typed };
 }
 
-function shuffle<T>(items: T[]) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
-
 function roundState(): Pick<Game, "clues" | "ready" | "picks" | "nominations"> {
   return {
     clues: { red: null, blue: null },
@@ -66,7 +57,7 @@ function roundState(): Pick<Game, "clues" | "ready" | "picks" | "nominations"> {
   };
 }
 
-export function create(id: string, name: string): Game {
+export function create(id: string, name: string, display = false): Game {
   const g: Game = {
     host: id,
     seats: [],
@@ -82,7 +73,7 @@ export function create(id: string, name: string): Game {
     winner: null,
   };
   join(g, id, name);
-  Object.assign(g.seats[0], { role: "operator", team: "red" });
+  if (display) g.seats[0].role = "display";
   return g;
 }
 
@@ -125,21 +116,12 @@ function reason(g: Game) {
   return "";
 }
 
-function start(g: Game) {
-  const { rows, cols, targets, shared, hazards } = g.options;
-  const size = rows * cols;
-  // Keep longer words on wider tiles so they stay legible on small phones.
-  const maxLetters = Math.floor(36 / cols);
-  const deck = shuffle(
-    words.filter((w) => w.length <= maxLetters && !g.previous.includes(w)),
-  ).slice(0, size);
-  const kinds: Kind[] = [];
-  for (const t of teams) kinds.push(...Array(targets).fill(t));
-  kinds.push(...Array(shared).fill("shared"), ...Array(hazards).fill("hazard"));
-  while (kinds.length < size) kinds.push("neutral");
-  shuffle(kinds);
-  g.previous = deck;
-  g.board = deck.map((word, i) => ({ word, kind: kinds[i] }));
+function start(g: Game, now: number) {
+  g.board = deal(g.options, g.previous);
+  g.previous = g.board.map((tile) => tile.word);
+  Object.assign(g, roundState());
+  g.phase = "intro";
+  g.deadline = now + 20_000;
   g.score = { red: 0, blue: 0 };
   g.round = 0;
   g.log = [];
@@ -157,13 +139,22 @@ function timedPhase(g: Game, phase: "clues" | "picks", now: number) {
   g.deadline = g.options.seconds ? now + 1000 * g.options.seconds : null;
 }
 
-function beginPicks(g: Game, now: number) {
-  timedPhase(g, "picks", now);
-  for (const t of teams) g.ready[t] = !g.clues[t];
-  if (g.ready.red && g.ready.blue) resolve(g);
+function nextRound(g: Game, now: number) {
+  Object.assign(g, roundState());
+  g.round++;
+  timedPhase(g, "clues", now);
 }
 
-function resolve(g: Game) {
+function beginPicks(g: Game, now: number) {
+  timedPhase(g, "picks", now);
+  for (const t of teams) {
+    if (!g.ready[t]) g.clues[t] = null;
+    g.ready[t] = !g.clues[t];
+  }
+  if (g.ready.red && g.ready.blue) resolve(g, now);
+}
+
+function resolve(g: Game, now: number) {
   // Trace each list independently. Only effective picks participate in collisions.
   const hits = new Map<number, Team[]>();
   const notes: string[] = [];
@@ -214,9 +205,10 @@ function resolve(g: Game) {
   ];
   g.log.unshift(summary.join(" · "));
   g.log = g.log.slice(0, 12);
-  g.deadline = null;
+  g.deadline = now + 10_000;
   g.phase = "reveal";
   if (Math.max(red, blue) >= g.options.targets) {
+    g.deadline = null;
     g.phase = "over";
     g.winner = red === blue ? "draw" : red > blue ? "red" : "blue";
   }
@@ -238,7 +230,9 @@ export function act(g: Game, id: string, action: Action, now: number): void {
       const outgoing = seat(g, action.id);
       const incoming = seat(g, action.with);
       check(
-        outgoing.role !== "spectator" && incoming.role === "spectator",
+        outgoing.role !== "spectator" &&
+          outgoing.role !== "display" &&
+          incoming.role === "spectator",
         "Choose a player and a watcher.",
       );
       incoming.role = outgoing.role;
@@ -279,6 +273,7 @@ export function act(g: Game, id: string, action: Action, now: number): void {
         "Cannot change this seat now.",
       );
       const target = seat(g, action.id);
+      check(target.role !== "display", "The room screen stays public.");
       const { role, team } = action;
       check(
         role !== "table" || host,
@@ -308,7 +303,9 @@ export function act(g: Game, id: string, action: Action, now: number): void {
         host && g.phase === "lobby",
         "Only the lobby host can shuffle seats.",
       );
-      const roster = shuffle(g.seats.filter((s) => s.role !== "table"));
+      const roster = shuffle(
+        g.seats.filter((s) => s.role !== "table" && s.role !== "display"),
+      );
       roster.forEach((s, i) => {
         s.role = i < 2 ? "operator" : "player";
         s.team = teams[i % 2];
@@ -322,28 +319,46 @@ export function act(g: Game, id: string, action: Action, now: number): void {
       );
       g.options = settings(action.options);
       return;
-    case "start":
-    case "next": {
-      check(
-        host && (action.type === "start" ? idle : g.phase === "reveal"),
-        "Cannot start now.",
-      );
+    case "start": {
+      check(host && idle, "Cannot start now.");
       const problem = reason(g);
       check(!problem, problem);
-      if (action.type === "start") start(g);
-      Object.assign(g, roundState());
-      g.round++;
-      timedPhase(g, "clues", now);
+      start(g, now);
+      return;
+    }
+    case "begin":
+    case "next": {
+      check(
+        host && g.phase === (action.type === "begin" ? "intro" : "reveal"),
+        "Cannot start now.",
+      );
+      nextRound(g, now);
       return;
     }
     case "tick":
       if (!expired) return;
-      if (g.phase === "clues") beginPicks(g, now);
+      if (g.phase === "intro" || g.phase === "reveal") nextRound(g, now);
+      else if (g.phase === "clues") beginPicks(g, now);
       else if (g.phase === "picks") {
         g.ready = { red: true, blue: true };
-        resolve(g);
+        resolve(g, now);
       }
       return;
+    case "edit": {
+      const t = action.team;
+      check(
+        !expired && teams.includes(t) && g.ready[t] && g.clues[t],
+        "Nothing to edit.",
+      );
+      const canEdit =
+        g.phase === "clues"
+          ? me.role === "operator" && me.team === t
+          : g.phase === "picks" &&
+            (me.role === "table" || (me.role === "player" && me.team === t));
+      check(canEdit, "You cannot change that submission.");
+      g.ready[t] = false;
+      return;
+    }
     case "clue": {
       const t = me.team;
       check(
@@ -379,7 +394,7 @@ export function act(g: Game, id: string, action: Action, now: number): void {
       );
       if (action.type === "lock") {
         g.ready[t] = true;
-        if (g.ready.red && g.ready.blue) resolve(g);
+        if (g.ready.red && g.ready.blue) resolve(g, now);
         return;
       }
       const i = action.index;
@@ -447,13 +462,18 @@ export function view(g: Game, id: string): PublicGame {
     reason: problem,
     canStart: !problem && (g.phase === "lobby" || g.phase === "over"),
   });
+  if (g.phase === "intro") result.board = [];
   if (me.role !== "operator" && g.phase !== "over") {
     for (const tile of result.board) if (!tile.claimed) delete tile.kind;
   }
   for (const t of teams) {
     if (g.phase === "clues" && !(me.role === "operator" && me.team === t))
       result.clues[t] = null;
-    if (g.phase === "picks" && me.role !== "table" && me.team !== t) {
+    if (
+      g.phase === "picks" &&
+      me.role !== "table" &&
+      !(me.role === "player" && me.team === t)
+    ) {
       result.picks[t] = [];
       result.nominations[t] = [];
     }

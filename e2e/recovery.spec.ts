@@ -13,6 +13,7 @@ test("resizing explains the new target and leaving stops refreshes", async ({
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Create a room").click();
+  await page.locator(".board-settings summary").click();
   await button("Rows: decrease").click();
   await button("Columns: decrease").click();
   const note = page.getByText(/Words per team dropped from 5 to 4/);
@@ -70,7 +71,20 @@ test("an absent host can be replaced and returns without reclaiming the room", a
   await friend.getByLabel("Your nickname").fill("Sky");
   await friend.getByRole("button", { name: "Join room" }).click();
   await expect(page.getByText("Sky", { exact: true })).toBeVisible();
+  // A switch to a group chat should keep the room alive while timers can run.
+  const checkIn = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/room") &&
+      response.ok() &&
+      !response.request().postDataJSON().action,
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await checkIn;
   await page.goto("about:blank");
+  await friend.getByRole("button", { name: "Room menu" }).click();
   const takeover = friend.getByRole("button", { name: "Become host" });
   await expect(takeover).toHaveCount(0);
   await expect(takeover).toBeVisible({ timeout: 116000 });

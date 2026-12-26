@@ -25,6 +25,7 @@ function reject(g: Game, id: string, a: unknown, now = 1000) {
 
 function lobby(table = false) {
   const g = create("R", " Robin ");
+  send(g, "R", { type: "seat", id: "R", role: "operator", team: "red" });
   for (const id of ["B", "watch", ...(table ? ["desk"] : ["red", "blue"])])
     join(g, id, id);
   send(g, "B", { type: "seat", id: "B", role: "operator", team: "blue" });
@@ -40,6 +41,7 @@ function game(options: Partial<Options> = {}, table = false) {
   const g = lobby(table);
   send(g, "R", { type: "settings", options: { ...defaults, ...options } });
   send(g, "R", { type: "start" });
+  send(g, "R", { type: "begin" });
   return g;
 }
 
@@ -76,9 +78,10 @@ test("host defaults, seat exclusivity, readiness and handoff", () => {
   assert.deepEqual(g.seats[0], {
     id: "a",
     name: "Ada",
-    team: "red",
-    role: "operator",
+    team: null,
+    role: "spectator",
   });
+  send(g, "a", { type: "seat", id: "a", role: "operator", team: "red" });
   assert.throws(() => join(g, "a", "Duplicate"));
   assert.throws(() => join(g, "b", "  "));
   assert.throws(() => join(g, "b", " ada "));
@@ -197,6 +200,7 @@ test("every legal board mix can be played to completion", () => {
                 assert.deepEqual(g.options, options);
               }
             send(g, "R", { type: "start" });
+            send(g, "R", { type: "begin" });
             const indices = (kind: Kind) =>
               g.board.flatMap((t, i) => (t.kind === kind ? [i] : []));
             assert.equal(indices("neutral").length, spare - targets * 2);
@@ -274,6 +278,7 @@ test("ordered team edits keep authors aligned, hide picks and freeze locks", () 
   join(g, "mate", "Mate");
   send(g, "mate", { type: "seat", id: "mate", team: "red", role: "player" });
   send(g, "R", { type: "start" });
+  send(g, "R", { type: "begin" });
   clue(g, "B", 1);
   clue(g, "R", 2);
   const a = { type: "pick", team: "red", index: 0 };
@@ -285,12 +290,12 @@ test("ordered team edits keep authors aligned, hide picks and freeze locks", () 
   reject(g, "red", { ...a, index: 2 });
   pick(g, "red", 0, "mate");
   pick(g, "red", 0);
-  assert.deepEqual(view(g, "R").picks.red, [1, 0]);
+  assert.deepEqual(view(g, "R").picks.red, []);
   assert.deepEqual(view(g, "mate").nominations.red, ["mate", "red"]);
   lock(g, "red", "mate");
   reject(g, "red", a);
   reject(g, "red", { type: "lock", team: "red" });
-  for (const id of ["blue", "B", "watch"]) {
+  for (const id of ["blue", "R", "B", "watch"]) {
     assert.deepEqual(view(g, id).picks.red, []);
     assert.deepEqual(view(g, id).nominations.red, []);
   }
@@ -412,7 +417,7 @@ test("timers enforce exact deadlines, pass missing clue and auto-lock picks", ()
   send(g, "red", { type: "pick", team: "red", index: tile(g, "red") }, 17000);
   send(g, "watch", { type: "tick" }, 31000);
   assert.equal(g.score.red, 1);
-  assert.equal(g.deadline, null);
+  assert.equal(g.deadline, 41000);
   send(g, "R", { type: "next" }, 32000);
   send(g, "R", { type: "tick" }, 47000);
   assert.equal(g.phase, "reveal");
@@ -420,10 +425,80 @@ test("timers enforce exact deadlines, pass missing clue and auto-lock picks", ()
   assert.equal(g.log.length, 2);
 });
 
-test("voluntary passes reveal immediately and untimed rounds never auto-advance", () => {
-  const g = game();
+test("untimed decisions still advance automatically after a reveal", () => {
+  const g = game({ seconds: 0 });
   send(g, "watch", { type: "tick" }, 900000);
   play(g, [], []);
   assert.equal(g.phase, "reveal");
   assert.deepEqual(g.score, { red: 0, blue: 0 });
+  send(g, "watch", { type: "tick" }, 11000);
+  assert.equal(g.phase, "clues");
+  assert.equal(g.round, 2);
+  assert.equal(g.deadline, null);
+});
+
+test("a dedicated public screen remains public through shuffle, intro and private decisions", () => {
+  const g = create("display", "Room screen", true);
+  for (const name of ["A", "B", "C", "D"]) join(g, name, name);
+  reject(g, "display", {
+    type: "seat",
+    id: "display",
+    role: "operator",
+    team: "red",
+  });
+  send(g, "display", { type: "randomize" });
+  assert.equal(g.seats[0].role, "display");
+  send(g, "display", { type: "start" });
+  assert.equal(g.phase, "intro");
+  assert.equal(g.deadline, 21000);
+  for (const s of g.seats) assert.deepEqual(view(g, s.id).board, []);
+  const operators = g.seats.filter((s) => s.role === "operator");
+  const player = g.seats.find((s) => s.role === "player")!;
+  reject(g, operators[0].id, { type: "clue", count: 1, text: "" });
+  reject(g, player.id, { type: "begin" });
+  send(g, player.id, { type: "tick" }, 21000);
+  assert.equal(g.phase, "clues");
+  assert.equal(g.deadline, 81000);
+  for (const s of operators)
+    send(g, s.id, { type: "clue", count: 1, text: "" }, 22000);
+  send(g, player.id, { type: "pick", team: player.team!, index: 0 }, 23000);
+  const screen = view(g, "display");
+  assert.ok(screen.board.every((tile) => !tile.kind));
+  assert.deepEqual(screen.picks, { red: [], blue: [] });
+  assert.deepEqual(screen.nominations, { red: [], blue: [] });
+  reject(g, "display", { type: "lock", team: player.team });
+});
+
+test("only the submitting role can reopen its side before the other team finishes", () => {
+  const g = game({ typed: true });
+  const edit = { type: "edit", team: "red" } as const;
+  clue(g, "R", 1, "Fishing");
+  for (const id of ["B", "red", "watch"]) reject(g, id, edit);
+  send(g, "R", edit);
+  assert.equal(view(g, "R").clues.red?.text, "Fishing");
+  assert.equal(view(g, "red").clues.red, null);
+  clue(g, "R", 3, "Water");
+  clue(g, "B", 1, "Moon");
+  assert.equal(g.clues.red?.count, 3);
+  reject(g, "R", edit);
+  pick(g, "red", 0);
+  lock(g, "red");
+  for (const id of ["R", "blue", "watch"]) reject(g, id, edit);
+  send(g, "red", edit);
+  pick(g, "red", 1);
+  lock(g, "red");
+  lock(g, "blue");
+  reject(g, "red", edit);
+  assert.deepEqual(view(g, "R").picks.red, [0, 1]);
+});
+
+test("a withdrawn clue stays private on timeout and the skipped team cannot reopen", () => {
+  const g = game({ seconds: 15, typed: true });
+  clue(g, "R", 1, "Secret");
+  send(g, "R", { type: "edit", team: "red" });
+  clue(g, "B", 1, "River");
+  send(g, "watch", { type: "tick" }, 16000);
+  assert.equal(g.phase, "picks");
+  assert.equal(g.clues.red, null);
+  reject(g, "red", { type: "edit", team: "red" }, 16001);
 });

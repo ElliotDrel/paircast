@@ -34,6 +34,7 @@ export async function request(
   name?: string,
   room?: View,
   action?: Action,
+  display?: boolean,
 ): Promise<Reply> {
   const expected =
     action?.type === "lock" || action?.type === "pick"
@@ -50,6 +51,7 @@ export async function request(
         version: room?.version,
         expected,
         action,
+        display,
       }),
       signal: AbortSignal.timeout(10000),
     });
@@ -77,7 +79,7 @@ export function unlockAudio() {
     /* audio is optional */
   }
 }
-export function revealFeedback() {
+export function phaseFeedback(intro: boolean) {
   try {
     if (localStorage.getItem("paircast-muted") === "1") return;
     navigator.vibrate?.(28);
@@ -85,8 +87,8 @@ export function revealFeedback() {
     const t = audio.currentTime,
       osc = audio.createOscillator(),
       gain = audio.createGain();
-    osc.frequency.setValueAtTime(660, t);
-    osc.frequency.exponentialRampToValueAtTime(220, t + 0.1);
+    osc.frequency.setValueAtTime(intro ? 360 : 660, t);
+    osc.frequency.exponentialRampToValueAtTime(intro ? 720 : 220, t + 0.1);
     gain.gain.setValueAtTime(0.12, t);
     gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
     osc.connect(gain).connect(audio.destination);

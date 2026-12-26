@@ -1,6 +1,6 @@
 export const teams = ["red", "blue"] as const;
 export type Team = (typeof teams)[number];
-export type Role = "operator" | "player" | "spectator" | "table";
+export type Role = "operator" | "player" | "spectator" | "table" | "display";
 export type Kind = Team | "neutral" | "hazard" | "shared";
 export type Seat = { id: string; name: string; team: Team | null; role: Role };
 export type Options = {
@@ -18,11 +18,11 @@ export const defaults: Options = {
   targets: 5,
   shared: 0,
   hazards: 1,
-  seconds: 0,
+  seconds: 60,
   typed: false,
 };
 // Allow 3..6 each axis, 0..3 hazards, 0..4 shared, equal targets >=2, remainder neutral. Seconds 0 or 15..600 per phase.
-export type Phase = "lobby" | "clues" | "picks" | "reveal" | "over";
+export type Phase = "lobby" | "intro" | "clues" | "picks" | "reveal" | "over";
 export type Clue = { count: number; text: string };
 export type Tile = { word: string; kind?: Kind; claimed?: Team | "spent" };
 export type View = {
@@ -54,7 +54,11 @@ export type Action =
   | { type: "replace"; id: string; with: string }
   | { type: "randomize" }
   | { type: "settings"; options: Options }
-  | { type: "start" | "next" | "lobby" | "leave" | "takeHost" | "tick" }
+  | {
+      type:
+        "start" | "begin" | "next" | "lobby" | "leave" | "takeHost" | "tick";
+    }
+  | { type: "edit"; team: Team }
   | { type: "clue"; count: number; text: string }
   | { type: "pick"; team: Team; index: number }
   | { type: "lock"; team: Team };
