@@ -1,10 +1,14 @@
 # Paircast
 
+> **[Play Paircast](https://games.elliotdrel.com/paircast)** · [Current source](https://github.com/ElliotDrel/Elliots-Games/tree/main/games/paircast) · [Contribute](https://github.com/ElliotDrel/Elliots-Games/blob/main/CONTRIBUTING.md) · [Report a problem](https://github.com/ElliotDrel/Elliots-Games/issues)
+>
+> Paircast has moved to [Elliot’s Games](https://github.com/ElliotDrel/Elliots-Games). This repository preserves the [last standalone version](https://github.com/ElliotDrel/paircast/tree/10fd13d66e1e0de40673c3afcb4017d6b2f9d8ec). The notes below describe that archived version.
+
 A word game for two teams sitting together. Each operator sees a secret key. Everyone else sees the same words. Both teams pick at once and discover the result together.
 
 ## Set up a table
 
-1. [Open Paircast](https://paircast.vercel.app). For phones only, enter a nickname and create a room. Pick your role along with everyone else. For a laptop or TV, create a public room screen there, then join from your phone.
+1. [Open Paircast](https://games.elliotdrel.com/paircast). For phones only, enter a nickname and create a room. Pick your role along with everyone else. For a laptop or TV, create a public room screen there, then join from your phone.
 2. Tap the QR code to enlarge it, send the invite to your group chat or read out the five-character code.
 3. Each team needs one operator and at least one guesser. For four friends with three devices, create a regular room on the middle device and choose **Not enough phones? → Pass this device around**. The two operators join on their own phones. Pass the middle device between the guessers.
 4. Adjust the board and timer in the lobby. **Shuffle teams** asks before replacing existing teams. The host can change a pass-around device back to a player by tapping its name.
